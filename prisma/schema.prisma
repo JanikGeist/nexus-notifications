@@ -1,0 +1,80 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "linux-musl-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model Notification {
+  id          String    @id @default(uuid()) @db.Char(36)
+  recipientId String    @db.VarChar(36)
+  senderId    String?   @db.VarChar(36)
+  title       String    @db.VarChar(255)
+  body        String    @db.Text
+  payload     Json?
+  data        Json?
+  readAt      DateTime?
+  deletedAt   DateTime?
+  expiresAt   DateTime
+
+  createdAt DateTime @default(now())
+
+  channels NotificationChannel[]
+
+  @@index([recipientId, deletedAt, expiresAt])
+}
+
+model NotificationChannel {
+  id             String @id @default(uuid()) @db.Char(36)
+  notificationId String @db.Char(36)
+  channel        String @db.VarChar(50)
+
+  notification Notification          @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+  deliveries   NotificationDelivery[]
+
+  @@unique([notificationId, channel])
+  @@index([notificationId])
+}
+
+model NotificationDelivery {
+  id                    String    @id @default(uuid()) @db.Char(36)
+  notificationChannelId String    @db.Char(36)
+  status                String    @default("pending") @db.VarChar(20)
+  attempts              Int       @default(0)
+  lastError             String?   @db.Text
+  sentAt                DateTime?
+  createdAt             DateTime  @default(now())
+
+  notificationChannel NotificationChannel @relation(fields: [notificationChannelId], references: [id], onDelete: Cascade)
+
+  @@index([notificationChannelId])
+  @@index([status, createdAt])
+}
+
+model UserChannelSetting {
+  id      String  @id @default(uuid()) @db.Char(36)
+  userId  String  @db.VarChar(36)
+  channel String  @db.VarChar(50)
+  enabled Boolean @default(true)
+  config  Json?
+
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, channel])
+  @@index([userId])
+}
+
+model WebPushSubscription {
+  id        String   @id @default(uuid()) @db.Char(36)
+  userId    String   @db.VarChar(36)
+  endpoint  String   @db.VarChar(512)
+  p256dh    String   @db.VarChar(512)
+  auth      String   @db.VarChar(255)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, endpoint])
+  @@index([userId])
+}

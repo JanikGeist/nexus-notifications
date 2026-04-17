@@ -1,0 +1,69 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import { Prisma, type UserChannelSetting, type WebPushSubscription } from '@prisma/client';
+import { PrismaService } from '../prisma/prisma.service';
+
+export interface UpsertChannelSettingDto {
+  enabled: boolean;
+  config?: Record<string, unknown>;
+}
+
+export interface RegisterPushDto {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+}
+
+@Injectable()
+export class SettingsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async getChannelSettings(userId: string): Promise<UserChannelSetting[]> {
+    return this.prisma.userChannelSetting.findMany({ where: { userId } });
+  }
+
+  async upsertChannelSetting(
+    userId: string,
+    channel: string,
+    dto: UpsertChannelSettingDto,
+  ): Promise<UserChannelSetting> {
+    if (channel === 'discord' && dto.config?.['webhookUrl']) {
+      const url = String(dto.config['webhookUrl']);
+      if (!url.startsWith('https://discord.com/api/webhooks/')) {
+        throw new BadRequestException('Discord webhook URL must start with https://discord.com/api/webhooks/');
+      }
+    }
+
+    return this.prisma.userChannelSetting.upsert({
+      where: { userId_channel: { userId, channel } },
+      create: {
+        userId,
+        channel,
+        enabled: dto.enabled,
+        config: (dto.config as Prisma.InputJsonValue) ?? Prisma.DbNull,
+      },
+      update: {
+        enabled: dto.enabled,
+        config: dto.config ? (dto.config as Prisma.InputJsonValue) : Prisma.DbNull,
+      },
+    });
+  }
+
+  async registerPushSubscription(
+    userId: string,
+    dto: RegisterPushDto,
+  ): Promise<WebPushSubscription> {
+    return this.prisma.webPushSubscription.upsert({
+      where: { userId_endpoint: { userId, endpoint: dto.endpoint } },
+      create: { userId, endpoint: dto.endpoint, p256dh: dto.p256dh, auth: dto.auth },
+      update: { p256dh: dto.p256dh, auth: dto.auth },
+    });
+  }
+
+  async removePushSubscription(userId: string, endpoint: string): Promise<void> {
+    await this.prisma.webPushSubscription.deleteMany({ where: { userId, endpoint } });
+  }
+
+  getVapidPublicKey(): string {
+    return process.env['VAPID_PUBLIC_KEY'] ?? '';
+  }
+}

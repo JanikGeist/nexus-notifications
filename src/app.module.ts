@@ -1,0 +1,31 @@
+import { Module } from '@nestjs/common';
+import { ScheduleModule } from '@nestjs/schedule';
+import { PrismaModule } from './prisma/prisma.module';
+import { AuthzModule } from './authz/authz.module';
+import { StreamModule } from './stream/stream.module';
+import { ChannelsModule } from './channels/channels.module';
+import { UserModule } from './user/user.module';
+import { NotificationsModule } from './notifications/notifications.module';
+import { AdminNotificationsModule } from './admin/admin-notifications.module';
+import { InternalNotificationsModule } from './internal/internal-notifications.module';
+import { SettingsModule } from './settings/settings.module';
+import { ExpiryModule } from './expiry/expiry.module';
+import { HealthController } from './health/health.controller';
+
+@Module({
+  imports: [
+    ScheduleModule.forRoot(),
+    PrismaModule,
+    AuthzModule,
+    StreamModule,
+    ChannelsModule,
+    UserModule,
+    NotificationsModule,
+    AdminNotificationsModule,
+    InternalNotificationsModule,
+    SettingsModule,
+    ExpiryModule,
+  ],
+  controllers: [HealthController],
+})
+export class AppModule {}

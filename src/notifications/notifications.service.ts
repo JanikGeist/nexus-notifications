@@ -1,0 +1,122 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
+
+type PublicNotification = Omit<Prisma.NotificationGetPayload<object>, 'payload'>;
+import { PrismaService } from '../prisma/prisma.service';
+
+type NotificationWithChannels = Prisma.NotificationGetPayload<{ include: { channels: true } }>;
+import { ChannelDispatcherService } from '../channels/channel-dispatcher.service';
+import { UserResolverService } from '../user/user-resolver.service';
+import type { RecipientContext } from '../channels/channel.interface';
+import type { SendNotificationDto } from './dto/send-notification.dto';
+import type { ListNotificationsDto } from './dto/list-notifications.dto';
+
+@Injectable()
+export class NotificationsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly dispatcher: ChannelDispatcherService,
+    private readonly userResolver: UserResolverService,
+  ) {}
+
+  async send(dto: SendNotificationDto, senderId: string | null): Promise<void> {
+    const recipients = await this.resolveRecipients(dto);
+    if (recipients.length === 0) return;
+
+    const ttlDays = dto.ttlDays ?? parseInt(process.env['NOTIFICATION_TTL_DAYS'] ?? '30', 10);
+    const expiresAt = new Date(Date.now() + ttlDays * 86_400_000);
+
+    await Promise.all(
+      recipients.map(async (recipient) => {
+        const notification: NotificationWithChannels = await this.prisma.notification.create({
+          data: {
+            recipientId: recipient.userId,
+            senderId,
+            title: dto.message.title,
+            body: dto.message.body,
+            payload: (dto.channelOverrides as Prisma.InputJsonValue) ?? undefined,
+            data: (dto.data as Prisma.InputJsonValue) ?? undefined,
+            expiresAt,
+            channels: {
+              create: dto.channels.map((channel) => ({ channel })),
+            },
+          },
+          include: { channels: true },
+        });
+
+        await this.dispatcher.dispatch(notification, recipient);
+      }),
+    );
+  }
+
+  async listForUser(
+    userId: string,
+    dto: ListNotificationsDto,
+  ): Promise<{ notifications: PublicNotification[]; total: number }> {
+    const page = dto.page ?? 1;
+    const limit = dto.limit ?? 20;
+    const skip = (page - 1) * limit;
+
+    const where = {
+      recipientId: userId,
+      deletedAt: null,
+      expiresAt: { gt: new Date() },
+      ...(dto.filter === 'unread' ? { readAt: null } : {}),
+    };
+
+    const [notifications, total] = await Promise.all([
+      this.prisma.notification.findMany({
+        where,
+        orderBy: [{ readAt: 'asc' }, { createdAt: 'desc' }],
+        skip,
+        take: limit,
+      }),
+      this.prisma.notification.count({ where }),
+    ]);
+
+    return { notifications: notifications.map(({ payload: _p, ...n }) => n), total };
+  }
+
+  async markRead(id: string, userId: string): Promise<PublicNotification> {
+    const { payload: _p, ...n } = await this.prisma.notification.update({
+      where: { id, recipientId: userId, deletedAt: null },
+      data: { readAt: new Date() },
+    });
+    return n;
+  }
+
+  async markAllRead(userId: string): Promise<void> {
+    await this.prisma.notification.updateMany({
+      where: { recipientId: userId, readAt: null, deletedAt: null },
+      data: { readAt: new Date() },
+    });
+  }
+
+  async softDelete(id: string, userId: string): Promise<void> {
+    await this.prisma.notification.update({
+      where: { id, recipientId: userId, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+  }
+
+  async countUnread(userId: string): Promise<number> {
+    return this.prisma.notification.count({
+      where: { recipientId: userId, readAt: null, deletedAt: null, expiresAt: { gt: new Date() } },
+    });
+  }
+
+  private async resolveRecipients(dto: SendNotificationDto): Promise<RecipientContext[]> {
+    if (dto.recipientType === 'user') {
+      if (!dto.recipientUserId) throw new BadRequestException('recipientUserId is required');
+      return [await this.userResolver.resolveById(dto.recipientUserId)];
+    }
+
+    if (dto.recipientType === 'role') {
+      if (!dto.recipientRole) throw new BadRequestException('recipientRole is required');
+      return this.userResolver.resolveByRole(dto.recipientRole);
+    }
+
+    if (!dto.recipientUserIds?.length) throw new BadRequestException('recipientUserIds is required');
+    return this.userResolver.resolveByIds(dto.recipientUserIds);
+  }
+}

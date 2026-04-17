@@ -1,0 +1,126 @@
+import { DiscordChannelHandler } from '../../../src/channels/discord/discord.channel';
+import type { ChannelHandler } from '../../../src/channels/channel.interface';
+import type { Prisma, UserChannelSetting } from '@prisma/client';
+
+function makeSetting(enabled: boolean, config: Prisma.JsonValue | null = null): UserChannelSetting {
+  return { id: 's-1', userId: 'u-1', channel: 'discord', enabled, config, updatedAt: new Date() };
+}
+
+describe('DiscordChannelHandler', () => {
+  let handler: ChannelHandler;
+
+  beforeEach(() => {
+    handler = new DiscordChannelHandler();
+    jest.restoreAllMocks();
+  });
+
+  describe('canSend', () => {
+    it('returns false when setting is null', () => {
+      expect(handler.canSend(null, [])).toBe(false);
+    });
+
+    it('returns false when setting.enabled is false', () => {
+      expect(handler.canSend(makeSetting(false, { webhookUrl: 'https://discord.com/api/webhooks/x' }), [])).toBe(false);
+    });
+
+    it('returns false when enabled but webhookUrl is absent from config', () => {
+      expect(handler.canSend(makeSetting(true, {}), [])).toBe(false);
+    });
+
+    it('returns false when enabled but config is null', () => {
+      expect(handler.canSend(makeSetting(true, null), [])).toBe(false);
+    });
+
+    it('returns true when enabled and webhookUrl is set', () => {
+      expect(handler.canSend(makeSetting(true, { webhookUrl: 'https://discord.com/api/webhooks/123/abc' }), [])).toBe(true);
+    });
+  });
+
+  describe('send', () => {
+    const setting = makeSetting(true, { webhookUrl: 'https://discord.com/api/webhooks/123/abc' });
+    const message = { title: 'Alert', body: 'Something happened' };
+    const recipient = { userId: 'u-1', email: 'u@example.com', username: 'alice' };
+
+    it('POSTs to the webhook URL', async () => {
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+
+      await handler.send(message, undefined, recipient, setting, []);
+
+      expect(fetchSpy).toHaveBeenCalledWith(
+        'https://discord.com/api/webhooks/123/abc',
+        expect.objectContaining({ method: 'POST' }),
+      );
+    });
+
+    it('sends username "Nexus" in the payload', async () => {
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+
+      await handler.send(message, undefined, recipient, setting, []);
+
+      const [, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
+      const body = JSON.parse((options as RequestInit).body as string) as Record<string, unknown>;
+      expect(body['username']).toBe('Nexus');
+    });
+
+    it('formats default content as bold title + body', async () => {
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+
+      await handler.send(message, undefined, recipient, setting, []);
+
+      const [, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
+      const body = JSON.parse((options as RequestInit).body as string) as Record<string, unknown>;
+      expect(body['content']).toBe('**Alert**\nSomething happened');
+    });
+
+    it('uses override content when provided', async () => {
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+
+      await handler.send(message, { content: 'Custom content' }, recipient, setting, []);
+
+      const [, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
+      const body = JSON.parse((options as RequestInit).body as string) as Record<string, unknown>;
+      expect(body['content']).toBe('Custom content');
+    });
+
+    it('includes embeds when provided in override', async () => {
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+      const embeds = [{ title: 'Embed title' }];
+
+      await handler.send(message, { embeds }, recipient, setting, []);
+
+      const [, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
+      const body = JSON.parse((options as RequestInit).body as string) as Record<string, unknown>;
+      expect(body['embeds']).toEqual(embeds);
+    });
+
+    it('omits embeds field when override has no embeds', async () => {
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+
+      await handler.send(message, undefined, recipient, setting, []);
+
+      const [, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
+      const body = JSON.parse((options as RequestInit).body as string) as Record<string, unknown>;
+      expect(body).not.toHaveProperty('embeds');
+    });
+
+    it('throws when the webhook returns a non-OK response', async () => {
+      jest.spyOn(global, 'fetch').mockResolvedValue({
+        ok: false,
+        status: 400,
+        text: () => Promise.resolve('Bad Request'),
+      } as Response);
+
+      await expect(handler.send(message, undefined, recipient, setting, [])).rejects.toThrow(
+        'Discord delivery failed: 400',
+      );
+    });
+
+    it('throws when setting has no webhookUrl', async () => {
+      const noUrlSetting = makeSetting(true, {});
+
+      await expect(handler.send(message, undefined, recipient, noUrlSetting, [])).rejects.toThrow(
+        'No Discord webhook URL configured for user',
+      );
+    });
+  });
+});

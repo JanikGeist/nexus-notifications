@@ -1,0 +1,117 @@
+import { InternalServerErrorException } from '@nestjs/common';
+import * as webPush from 'web-push';
+import { BrowserChannelHandler } from '../../../src/channels/browser/browser.channel';
+import type { UserChannelSetting, WebPushSubscription } from '@prisma/client';
+
+jest.mock('web-push');
+const mockedWebPush = jest.mocked(webPush);
+
+function makeSetting(enabled: boolean): UserChannelSetting {
+  return { id: 's-1', userId: 'u-1', channel: 'browser', enabled, config: null, updatedAt: new Date() };
+}
+
+function makeSub(endpoint: string): WebPushSubscription {
+  return { id: `sub-${endpoint}`, userId: 'u-1', endpoint, p256dh: 'p256dh-key', auth: 'auth-key', createdAt: new Date() };
+}
+
+const originalEnv = process.env;
+
+describe('BrowserChannelHandler', () => {
+  let handler: BrowserChannelHandler;
+
+  beforeEach(() => {
+    process.env = {
+      ...originalEnv,
+      VAPID_PUBLIC_KEY: 'BPublicKey',
+      VAPID_PRIVATE_KEY: 'private-key',
+      VAPID_SUBJECT: 'mailto:admin@example.com',
+    };
+    handler = new BrowserChannelHandler();
+    mockedWebPush.sendNotification.mockResolvedValue({} as Awaited<ReturnType<typeof webPush.sendNotification>>);
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+    jest.clearAllMocks();
+  });
+
+  describe('canSend', () => {
+    it('returns true when setting is null and subscriptions exist', () => {
+      expect(handler.canSend(null, [makeSub('https://push.example.com')])).toBe(true);
+    });
+
+    it('returns false when there are no subscriptions', () => {
+      expect(handler.canSend(null, [])).toBe(false);
+    });
+
+    it('returns false when setting.enabled is false even with subscriptions', () => {
+      expect(handler.canSend(makeSetting(false), [makeSub('https://push.example.com')])).toBe(false);
+    });
+
+    it('returns true when setting.enabled is true and subscriptions exist', () => {
+      expect(handler.canSend(makeSetting(true), [makeSub('https://push.example.com')])).toBe(true);
+    });
+  });
+
+  describe('send', () => {
+    const message = { title: 'Push test', body: 'Hello' };
+    const recipient = { userId: 'u-1', email: 'u@example.com', username: 'alice' };
+    const subs = [makeSub('https://push.a.com'), makeSub('https://push.b.com')];
+
+    it('calls setVapidDetails before sending', async () => {
+      await handler.send(message, undefined, recipient, null, subs);
+
+      expect(mockedWebPush.setVapidDetails).toHaveBeenCalledWith(
+        'mailto:admin@example.com',
+        'BPublicKey',
+        'private-key',
+      );
+    });
+
+    it('sends a push to every subscription', async () => {
+      await handler.send(message, undefined, recipient, null, subs);
+
+      expect(mockedWebPush.sendNotification).toHaveBeenCalledTimes(2);
+      const endpoints = mockedWebPush.sendNotification.mock.calls.map(([sub]) => sub.endpoint);
+      expect(endpoints).toEqual(['https://push.a.com', 'https://push.b.com']);
+    });
+
+    it('sends a JSON payload with title and body', async () => {
+      await handler.send(message, undefined, recipient, null, [makeSub('https://push.a.com')]);
+
+      const [, payload] = mockedWebPush.sendNotification.mock.calls[0]! as Parameters<typeof webPush.sendNotification>;
+      const parsed = JSON.parse(payload as string) as Record<string, unknown>;
+      expect(parsed).toMatchObject({ title: 'Push test', body: 'Hello' });
+    });
+
+    it('applies title/body/icon overrides from channelOverrides', async () => {
+      await handler.send(
+        message,
+        { title: 'Override Title', body: 'Override Body', icon: '/icon.png' },
+        recipient,
+        null,
+        [makeSub('https://push.a.com')],
+      );
+
+      const [, payload] = mockedWebPush.sendNotification.mock.calls[0]! as Parameters<typeof webPush.sendNotification>;
+      const parsed = JSON.parse(payload as string) as Record<string, unknown>;
+      expect(parsed).toMatchObject({ title: 'Override Title', body: 'Override Body', icon: '/icon.png' });
+    });
+
+    it('throws InternalServerErrorException when VAPID keys are not configured', async () => {
+      delete process.env['VAPID_PUBLIC_KEY'];
+
+      await expect(handler.send(message, undefined, recipient, null, subs)).rejects.toThrow(
+        InternalServerErrorException,
+      );
+    });
+
+    it('re-throws when webPush.sendNotification rejects', async () => {
+      mockedWebPush.sendNotification.mockRejectedValue(new Error('Push failed'));
+
+      await expect(handler.send(message, undefined, recipient, null, [makeSub('https://push.a.com')])).rejects.toThrow(
+        'Push failed',
+      );
+    });
+  });
+});
