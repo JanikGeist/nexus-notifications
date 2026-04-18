@@ -41,7 +41,7 @@ export class SendNotificationDto {
   recipientUserIds?: string[];
 
   @IsArray()
-  @ArrayMinSize(1)
+  @ArrayMinSize(0)
   @IsString({ each: true })
   channels!: string[];
 
