@@ -34,6 +34,8 @@ export class ChannelDispatcherService {
     const settingMap = new Map(settings.map((s) => [s.channel, s]));
     const payload = notification.payload as Record<string, Record<string, unknown>> | null;
 
+    this.sse.emit(recipient.userId, notification);
+
     await Promise.allSettled(
       notification.channels.map(async (nc) => {
         const handler = this.handlers.find((h) => h.channel === nc.channel);
@@ -77,6 +79,5 @@ export class ChannelDispatcherService {
       }),
     );
 
-    this.sse.emit(recipient.userId, notification);
   }
 }
