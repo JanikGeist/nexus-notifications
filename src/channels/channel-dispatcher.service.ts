@@ -19,6 +19,7 @@ export class ChannelDispatcherService {
   async dispatch(
     notification: NotificationWithChannels,
     recipient: RecipientContext,
+    ratePolicy: { contextKey: string | null; channelRateLimits: Record<string, number | null> | null } = { contextKey: null, channelRateLimits: null },
   ): Promise<void> {
     const channelNames = notification.channels.map((c) => c.channel);
 
@@ -52,7 +53,7 @@ export class ChannelDispatcherService {
           return;
         }
 
-        if (await this.isRateLimited(recipient.userId, nc.channel, setting, handler)) {
+        if (await this.isRateLimited(recipient.userId, nc.channel, ratePolicy.contextKey, ratePolicy.channelRateLimits)) {
           this.logger.debug(`Rate-limited channel "${nc.channel}" for user ${recipient.userId}`);
           await this.prisma.notificationDelivery.create({
             data: { notificationChannelId: nc.id, status: 'skipped' },
@@ -92,23 +93,19 @@ export class ChannelDispatcherService {
   private async isRateLimited(
     userId: string,
     channel: string,
-    setting: { config: unknown } | null,
-    handler: ChannelHandler,
+    contextKey: string | null,
+    channelRateLimits: Record<string, number | null> | null,
   ): Promise<boolean> {
-    const configRateLimit = (setting?.config as Record<string, unknown> | null)?.['rateLimitMinutes'];
-    const rateLimitMinutes =
-      typeof configRateLimit === 'number' && configRateLimit > 0
-        ? configRateLimit
-        : handler.defaultRateLimitMinutes;
-
-    if (!rateLimitMinutes) return false;
+    if (!contextKey || !channelRateLimits) return false;
+    const limit = channelRateLimits[channel];
+    if (limit == null || limit <= 0) return false;
 
     const lastDelivery = await this.prisma.notificationDelivery.findFirst({
       where: {
         status: 'sent',
         notificationChannel: {
           channel,
-          notification: { recipientId: userId },
+          notification: { recipientId: userId, contextKey },
         },
       },
       orderBy: { sentAt: 'desc' },
@@ -116,6 +113,6 @@ export class ChannelDispatcherService {
     });
 
     if (!lastDelivery?.sentAt) return false;
-    return (Date.now() - lastDelivery.sentAt.getTime()) / 60000 < rateLimitMinutes;
+    return (Date.now() - lastDelivery.sentAt.getTime()) / 60000 < limit;
   }
 }

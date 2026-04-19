@@ -37,6 +37,7 @@ export class NotificationsService {
             payload: (dto.channelOverrides as Prisma.InputJsonValue) ?? undefined,
             data: (dto.data as Prisma.InputJsonValue) ?? undefined,
             expiresAt,
+            contextKey: dto.contextKey,
             channels: {
               create: dto.channels.map((channel) => ({ channel })),
             },
@@ -44,7 +45,10 @@ export class NotificationsService {
           include: { channels: true },
         });
 
-        await this.dispatcher.dispatch(notification, recipient);
+        await this.dispatcher.dispatch(notification, recipient, {
+          contextKey: dto.contextKey ?? null,
+          channelRateLimits: dto.channelRateLimits ?? null,
+        });
       }),
     );
   }

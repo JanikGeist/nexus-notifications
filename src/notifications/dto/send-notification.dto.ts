@@ -76,4 +76,13 @@ export class SendNotificationDto {
   @Min(1)
   @Max(365)
   ttlDays?: number;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  contextKey?: string;
+
+  @IsOptional()
+  @IsObject()
+  channelRateLimits?: Record<string, number | null>;
 }

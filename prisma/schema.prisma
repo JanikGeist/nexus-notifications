@@ -20,11 +20,13 @@ model Notification {
   deletedAt   DateTime?
   expiresAt   DateTime
 
-  createdAt DateTime @default(now())
+  contextKey  String?   @map("context_key") @db.VarChar(100)
+  createdAt   DateTime  @default(now())
 
   channels NotificationChannel[]
 
   @@index([recipientId, deletedAt, expiresAt])
+  @@index([contextKey])
 }
 
 model NotificationChannel {
