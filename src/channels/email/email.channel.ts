@@ -13,6 +13,7 @@ interface EmailOverride {
 @Injectable()
 export class EmailChannelHandler implements ChannelHandler {
   readonly channel = 'email';
+  readonly label = 'Email';
 
   private readonly logger = new Logger(EmailChannelHandler.name);
   private readonly template: HandlebarsTemplateDelegate;

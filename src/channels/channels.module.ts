@@ -23,6 +23,6 @@ import { StreamModule } from '../stream/stream.module';
     },
     ChannelDispatcherService,
   ],
-  exports: [ChannelDispatcherService],
+  exports: [ChannelDispatcherService, CHANNEL_HANDLERS],
 })
 export class ChannelsModule {}

@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Inject,
   Param,
   Post,
   Put,
@@ -16,6 +17,7 @@ import type { Identity } from '../authz/identity';
 import { SettingsService } from './settings.service';
 import { UpsertChannelSettingDto } from './dto/upsert-channel-setting.dto';
 import { RegisterPushDto } from './dto/register-push.dto';
+import { CHANNEL_HANDLERS, type ChannelHandler } from '../channels/channel.interface';
 
 @Controller()
 @UseGuards(ForwardedIdentityGuard)
@@ -58,5 +60,15 @@ export class VapidController {
   @Get()
   getVapidKey(): { publicKey: string } {
     return { publicKey: this.settings.getVapidPublicKey() };
+  }
+}
+
+@Controller('channels')
+export class ChannelsController {
+  constructor(@Inject(CHANNEL_HANDLERS) private readonly handlers: ChannelHandler[]) {}
+
+  @Get()
+  list(): { channel: string; label: string }[] {
+    return this.handlers.map((h) => ({ channel: h.channel, label: h.label }));
   }
 }

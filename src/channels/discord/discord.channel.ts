@@ -14,6 +14,7 @@ interface DiscordOverride {
 @Injectable()
 export class DiscordChannelHandler implements ChannelHandler {
   readonly channel = 'discord';
+  readonly label = 'Discord';
 
   private readonly logger = new Logger(DiscordChannelHandler.name);
 

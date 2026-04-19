@@ -13,6 +13,7 @@ export interface ChannelMessage {
 
 export interface ChannelHandler {
   readonly channel: string;
+  readonly label: string;
 
   canSend(setting: UserChannelSetting | null, subscriptions: WebPushSubscription[]): boolean;
 

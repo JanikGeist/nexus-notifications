@@ -12,6 +12,7 @@ interface BrowserOverride {
 @Injectable()
 export class BrowserChannelHandler implements ChannelHandler {
   readonly channel = 'browser';
+  readonly label = 'Browser push';
 
   private readonly logger = new Logger(BrowserChannelHandler.name);
 

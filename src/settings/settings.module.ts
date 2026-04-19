@@ -1,11 +1,12 @@
 import { Module } from '@nestjs/common';
 import { SettingsService } from './settings.service';
-import { SettingsController, VapidController } from './settings.controller';
+import { ChannelsController, SettingsController, VapidController } from './settings.controller';
 import { AuthzModule } from '../authz/authz.module';
+import { ChannelsModule } from '../channels/channels.module';
 
 @Module({
-  imports: [AuthzModule],
+  imports: [AuthzModule, ChannelsModule],
   providers: [SettingsService],
-  controllers: [SettingsController, VapidController],
+  controllers: [SettingsController, VapidController, ChannelsController],
 })
 export class SettingsModule {}
