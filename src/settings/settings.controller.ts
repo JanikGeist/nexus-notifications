@@ -68,7 +68,11 @@ export class ChannelsController {
   constructor(@Inject(CHANNEL_HANDLERS) private readonly handlers: ChannelHandler[]) {}
 
   @Get()
-  list(): { channel: string; label: string }[] {
-    return this.handlers.map((h) => ({ channel: h.channel, label: h.label }));
+  list(): { channel: string; label: string; defaultRateLimitMinutes?: number }[] {
+    return this.handlers.map((h) => ({
+      channel: h.channel,
+      label: h.label,
+      ...(h.defaultRateLimitMinutes !== undefined ? { defaultRateLimitMinutes: h.defaultRateLimitMinutes } : {}),
+    }));
   }
 }

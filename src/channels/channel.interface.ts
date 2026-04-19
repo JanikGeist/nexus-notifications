@@ -14,6 +14,7 @@ export interface ChannelMessage {
 export interface ChannelHandler {
   readonly channel: string;
   readonly label: string;
+  readonly defaultRateLimitMinutes?: number;
 
   canSend(setting: UserChannelSetting | null, subscriptions: WebPushSubscription[]): boolean;
 

@@ -15,6 +15,7 @@ interface DiscordOverride {
 export class DiscordChannelHandler implements ChannelHandler {
   readonly channel = 'discord';
   readonly label = 'Discord';
+  readonly defaultRateLimitMinutes = 15;
 
   private readonly logger = new Logger(DiscordChannelHandler.name);
 

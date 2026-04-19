@@ -52,6 +52,14 @@ export class ChannelDispatcherService {
           return;
         }
 
+        if (await this.isRateLimited(recipient.userId, nc.channel, setting, handler)) {
+          this.logger.debug(`Rate-limited channel "${nc.channel}" for user ${recipient.userId}`);
+          await this.prisma.notificationDelivery.create({
+            data: { notificationChannelId: nc.id, status: 'skipped' },
+          });
+          return;
+        }
+
         const deliveryRow = await this.prisma.notificationDelivery.create({
           data: { notificationChannelId: nc.id, status: 'pending', attempts: 1 },
         });
@@ -79,5 +87,35 @@ export class ChannelDispatcherService {
       }),
     );
 
+  }
+
+  private async isRateLimited(
+    userId: string,
+    channel: string,
+    setting: { config: unknown } | null,
+    handler: ChannelHandler,
+  ): Promise<boolean> {
+    const configRateLimit = (setting?.config as Record<string, unknown> | null)?.['rateLimitMinutes'];
+    const rateLimitMinutes =
+      typeof configRateLimit === 'number' && configRateLimit > 0
+        ? configRateLimit
+        : handler.defaultRateLimitMinutes;
+
+    if (!rateLimitMinutes) return false;
+
+    const lastDelivery = await this.prisma.notificationDelivery.findFirst({
+      where: {
+        status: 'sent',
+        notificationChannel: {
+          channel,
+          notification: { recipientId: userId },
+        },
+      },
+      orderBy: { sentAt: 'desc' },
+      select: { sentAt: true },
+    });
+
+    if (!lastDelivery?.sentAt) return false;
+    return (Date.now() - lastDelivery.sentAt.getTime()) / 60000 < rateLimitMinutes;
   }
 }

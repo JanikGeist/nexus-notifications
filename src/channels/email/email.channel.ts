@@ -14,6 +14,7 @@ interface EmailOverride {
 export class EmailChannelHandler implements ChannelHandler {
   readonly channel = 'email';
   readonly label = 'Email';
+  readonly defaultRateLimitMinutes = 1440;
 
   private readonly logger = new Logger(EmailChannelHandler.name);
   private readonly template: HandlebarsTemplateDelegate;
