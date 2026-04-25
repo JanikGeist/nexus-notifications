@@ -1,4 +1,5 @@
 import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
+import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as Handlebars from 'handlebars';
@@ -24,6 +25,17 @@ export class EmailChannelHandler implements ChannelHandler {
     this.template = Handlebars.compile(source);
   }
 
+  static buildToken(userId: string): string {
+    const secret = process.env['UNSUBSCRIBE_SECRET'] ?? process.env['INTERNAL_JWT_SECRET'] ?? '';
+    return crypto.createHmac('sha256', secret).update(userId).digest('hex');
+  }
+
+  private buildUnsubscribeUrl(userId: string): string {
+    const base = process.env['PUBLIC_BASE_URL'] ?? 'https://nexusofconstructs.de';
+    const token = EmailChannelHandler.buildToken(userId);
+    return `${base}/api/notifications/unsubscribe/email?userId=${encodeURIComponent(userId)}&token=${token}`;
+  }
+
   canSend(setting: UserChannelSetting | null): boolean {
     return setting === null ? true : setting.enabled;
   }
@@ -35,17 +47,21 @@ export class EmailChannelHandler implements ChannelHandler {
   ): Promise<void> {
     const emailOverride = override as EmailOverride | undefined;
     const subject = emailOverride?.subject ?? message.title;
+    const unsubscribeUrl = this.buildUnsubscribeUrl(recipient.userId);
     const htmlBody =
       emailOverride?.htmlBody ??
-      this.template({ title: message.title, body: message.body, username: recipient.username });
+      this.template({ title: message.title, body: message.body, username: recipient.username, unsubscribeUrl });
 
     const apiKey = process.env['MAILGUN_API_KEY'];
     const domain = process.env['MAILGUN_DOMAIN'];
     const from = process.env['MAILGUN_FROM'] ?? `Nexus <noreply@${domain}>`;
+    const region = process.env['MAILGUN_REGION'] ?? 'us';
 
     if (!apiKey || !domain) {
       throw new InternalServerErrorException('Mailgun is not configured');
     }
+
+    const apiBase = region === 'eu' ? 'api.eu.mailgun.net' : 'api.mailgun.net';
 
     const formData = new URLSearchParams({
       from,
@@ -55,7 +71,7 @@ export class EmailChannelHandler implements ChannelHandler {
       text: message.body,
     });
 
-    const res = await fetch(`https://api.mailgun.net/v3/${domain}/messages`, {
+    const res = await fetch(`https://${apiBase}/v3/${domain}/messages`, {
       method: 'POST',
       headers: {
         Authorization: `Basic ${Buffer.from(`api:${apiKey}`).toString('base64')}`,
