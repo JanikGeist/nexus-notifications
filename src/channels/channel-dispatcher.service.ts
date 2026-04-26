@@ -19,7 +19,10 @@ export class ChannelDispatcherService {
   async dispatch(
     notification: NotificationWithChannels,
     recipient: RecipientContext,
-    ratePolicy: { contextKey: string | null; channelRateLimits: Record<string, number | null> | null } = { contextKey: null, channelRateLimits: null },
+    ratePolicy: {
+      contextKey: string | null;
+      channelRateLimits: Record<string, number | null> | null;
+    } = { contextKey: null, channelRateLimits: null },
   ): Promise<void> {
     const channelNames = notification.channels.map((c) => c.channel);
 
@@ -53,7 +56,14 @@ export class ChannelDispatcherService {
           return;
         }
 
-        if (await this.isRateLimited(recipient.userId, nc.channel, ratePolicy.contextKey, ratePolicy.channelRateLimits)) {
+        if (
+          await this.isRateLimited(
+            recipient.userId,
+            nc.channel,
+            ratePolicy.contextKey,
+            ratePolicy.channelRateLimits,
+          )
+        ) {
           this.logger.debug(`Rate-limited channel "${nc.channel}" for user ${recipient.userId}`);
           await this.prisma.notificationDelivery.create({
             data: { notificationChannelId: nc.id, status: 'skipped' },
@@ -87,7 +97,6 @@ export class ChannelDispatcherService {
         }
       }),
     );
-
   }
 
   private async isRateLimited(

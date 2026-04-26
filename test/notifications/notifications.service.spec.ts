@@ -38,7 +38,9 @@ describe('NotificationsService', () => {
   beforeEach(() => {
     process.env = { ...originalEnv, NOTIFICATION_TTL_DAYS: '30' };
     prisma = mockDeep<PrismaService>();
-    dispatcher = { dispatch: jest.fn().mockResolvedValue(undefined) } as unknown as jest.Mocked<ChannelDispatcherService>;
+    dispatcher = {
+      dispatch: jest.fn().mockResolvedValue(undefined),
+    } as unknown as jest.Mocked<ChannelDispatcherService>;
     userResolver = {
       resolveById: jest.fn(),
       resolveByRole: jest.fn(),
@@ -57,28 +59,50 @@ describe('NotificationsService', () => {
     it('resolves a single user by ID for recipientType "user"', async () => {
       userResolver.resolveById.mockResolvedValue(RECIPIENT);
 
-      await service.send({ recipientType: 'user', recipientUserId: 'u-1', channels: ['email'], message: { title: 'Hello', body: 'World' } }, null);
+      await service.send(
+        {
+          recipientType: 'user',
+          recipientUserId: 'u-1',
+          channels: ['email'],
+          message: { title: 'Hello', body: 'World' },
+        },
+        null,
+      );
 
       expect(userResolver.resolveById).toHaveBeenCalledWith('u-1');
     });
 
     it('throws BadRequestException when recipientType is "user" but recipientUserId is absent', async () => {
       await expect(
-        service.send({ recipientType: 'user', channels: ['email'], message: { title: 'Hi', body: 'B' } }, null),
+        service.send(
+          { recipientType: 'user', channels: ['email'], message: { title: 'Hi', body: 'B' } },
+          null,
+        ),
       ).rejects.toThrow(BadRequestException);
     });
 
     it('resolves users by role for recipientType "role"', async () => {
       userResolver.resolveByRole.mockResolvedValue([RECIPIENT]);
 
-      await service.send({ recipientType: 'role', recipientRole: 'ROLE_ADMIN', channels: ['email'], message: { title: 'Hi', body: 'B' } }, null);
+      await service.send(
+        {
+          recipientType: 'role',
+          recipientRole: 'ROLE_ADMIN',
+          channels: ['email'],
+          message: { title: 'Hi', body: 'B' },
+        },
+        null,
+      );
 
       expect(userResolver.resolveByRole).toHaveBeenCalledWith('ROLE_ADMIN');
     });
 
     it('throws BadRequestException when recipientType is "role" but recipientRole is absent', async () => {
       await expect(
-        service.send({ recipientType: 'role', channels: ['email'], message: { title: 'Hi', body: 'B' } }, null),
+        service.send(
+          { recipientType: 'role', channels: ['email'], message: { title: 'Hi', body: 'B' } },
+          null,
+        ),
       ).rejects.toThrow(BadRequestException);
     });
 
@@ -86,7 +110,15 @@ describe('NotificationsService', () => {
       const r2: RecipientContext = { userId: 'u-2', email: 'b@example.com', username: 'bob' };
       userResolver.resolveByIds.mockResolvedValue([RECIPIENT, r2]);
 
-      await service.send({ recipientType: 'users', recipientUserIds: ['u-1', 'u-2'], channels: ['email'], message: { title: 'Hi', body: 'B' } }, null);
+      await service.send(
+        {
+          recipientType: 'users',
+          recipientUserIds: ['u-1', 'u-2'],
+          channels: ['email'],
+          message: { title: 'Hi', body: 'B' },
+        },
+        null,
+      );
 
       expect(userResolver.resolveByIds).toHaveBeenCalledWith(['u-1', 'u-2']);
     });
@@ -94,7 +126,15 @@ describe('NotificationsService', () => {
     it('returns early without creating any records when role has no members', async () => {
       userResolver.resolveByRole.mockResolvedValue([]);
 
-      await service.send({ recipientType: 'role', recipientRole: 'ROLE_NOBODY', channels: ['email'], message: { title: 'Hi', body: 'B' } }, null);
+      await service.send(
+        {
+          recipientType: 'role',
+          recipientRole: 'ROLE_NOBODY',
+          channels: ['email'],
+          message: { title: 'Hi', body: 'B' },
+        },
+        null,
+      );
 
       expect(prisma.notification.create).not.toHaveBeenCalled();
       expect(dispatcher.dispatch).not.toHaveBeenCalled();
@@ -107,7 +147,16 @@ describe('NotificationsService', () => {
     });
 
     it('creates a Notification row with correct fields', async () => {
-      await service.send({ recipientType: 'user', recipientUserId: 'u-1', channels: ['email'], message: { title: 'Hello', body: 'World' }, ttlDays: 7 }, 'sender-1');
+      await service.send(
+        {
+          recipientType: 'user',
+          recipientUserId: 'u-1',
+          channels: ['email'],
+          message: { title: 'Hello', body: 'World' },
+          ttlDays: 7,
+        },
+        'sender-1',
+      );
 
       expect(prisma.notification.create).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -122,16 +171,36 @@ describe('NotificationsService', () => {
     });
 
     it('creates NotificationChannel rows via nested create', async () => {
-      await service.send({ recipientType: 'user', recipientUserId: 'u-1', channels: ['email', 'discord'], message: { title: 'Hi', body: 'B' } }, null);
+      await service.send(
+        {
+          recipientType: 'user',
+          recipientUserId: 'u-1',
+          channels: ['email', 'discord'],
+          message: { title: 'Hi', body: 'B' },
+        },
+        null,
+      );
 
       const createCall = prisma.notification.create.mock.calls[0]![0];
-      expect((createCall.data.channels as { create: unknown[] }).create).toEqual([{ channel: 'email' }, { channel: 'discord' }]);
+      expect((createCall.data.channels as { create: unknown[] }).create).toEqual([
+        { channel: 'email' },
+        { channel: 'discord' },
+      ]);
     });
 
     it('stores channelOverrides as the internal payload field', async () => {
       const overrides = { email: { subject: 'Custom' } };
 
-      await service.send({ recipientType: 'user', recipientUserId: 'u-1', channels: ['email'], message: { title: 'Hi', body: 'B' }, channelOverrides: overrides }, null);
+      await service.send(
+        {
+          recipientType: 'user',
+          recipientUserId: 'u-1',
+          channels: ['email'],
+          message: { title: 'Hi', body: 'B' },
+          channelOverrides: overrides,
+        },
+        null,
+      );
 
       const createCall = prisma.notification.create.mock.calls[0]![0];
       expect(createCall.data.payload).toEqual(overrides);
@@ -140,7 +209,16 @@ describe('NotificationsService', () => {
     it('stores the data field separately from channelOverrides', async () => {
       const inboxData = { linkUrl: '/files/42', actionLabel: 'View File' };
 
-      await service.send({ recipientType: 'user', recipientUserId: 'u-1', channels: ['email'], message: { title: 'Hi', body: 'B' }, data: inboxData }, null);
+      await service.send(
+        {
+          recipientType: 'user',
+          recipientUserId: 'u-1',
+          channels: ['email'],
+          message: { title: 'Hi', body: 'B' },
+          data: inboxData,
+        },
+        null,
+      );
 
       const createCall = prisma.notification.create.mock.calls[0]![0];
       expect(createCall.data.data).toEqual(inboxData);
@@ -150,7 +228,15 @@ describe('NotificationsService', () => {
       process.env['NOTIFICATION_TTL_DAYS'] = '14';
       const before = Date.now();
 
-      await service.send({ recipientType: 'user', recipientUserId: 'u-1', channels: ['email'], message: { title: 'Hi', body: 'B' } }, null);
+      await service.send(
+        {
+          recipientType: 'user',
+          recipientUserId: 'u-1',
+          channels: ['email'],
+          message: { title: 'Hi', body: 'B' },
+        },
+        null,
+      );
 
       const createCall = prisma.notification.create.mock.calls[0]![0];
       const expiresAt = createCall.data.expiresAt as Date;
@@ -162,7 +248,15 @@ describe('NotificationsService', () => {
       const stored = makeStoredNotification();
       prisma.notification.create.mockResolvedValue(stored);
 
-      await service.send({ recipientType: 'user', recipientUserId: 'u-1', channels: ['email'], message: { title: 'Hi', body: 'B' } }, null);
+      await service.send(
+        {
+          recipientType: 'user',
+          recipientUserId: 'u-1',
+          channels: ['email'],
+          message: { title: 'Hi', body: 'B' },
+        },
+        null,
+      );
 
       expect(dispatcher.dispatch).toHaveBeenCalledWith(stored, RECIPIENT);
     });
@@ -174,7 +268,15 @@ describe('NotificationsService', () => {
         .mockResolvedValueOnce(makeStoredNotification('u-1'))
         .mockResolvedValueOnce(makeStoredNotification('u-2'));
 
-      await service.send({ recipientType: 'users', recipientUserIds: ['u-1', 'u-2'], channels: ['email'], message: { title: 'Hi', body: 'B' } }, null);
+      await service.send(
+        {
+          recipientType: 'users',
+          recipientUserIds: ['u-1', 'u-2'],
+          channels: ['email'],
+          message: { title: 'Hi', body: 'B' },
+        },
+        null,
+      );
 
       expect(prisma.notification.create).toHaveBeenCalledTimes(2);
       expect(dispatcher.dispatch).toHaveBeenCalledTimes(2);

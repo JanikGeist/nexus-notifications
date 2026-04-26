@@ -20,7 +20,12 @@ describe('DiscordChannelHandler', () => {
     });
 
     it('returns false when setting.enabled is false', () => {
-      expect(handler.canSend(makeSetting(false, { webhookUrl: 'https://discord.com/api/webhooks/x' }), [])).toBe(false);
+      expect(
+        handler.canSend(
+          makeSetting(false, { webhookUrl: 'https://discord.com/api/webhooks/x' }),
+          [],
+        ),
+      ).toBe(false);
     });
 
     it('returns false when enabled but webhookUrl is absent from config', () => {
@@ -32,7 +37,12 @@ describe('DiscordChannelHandler', () => {
     });
 
     it('returns true when enabled and webhookUrl is set', () => {
-      expect(handler.canSend(makeSetting(true, { webhookUrl: 'https://discord.com/api/webhooks/123/abc' }), [])).toBe(true);
+      expect(
+        handler.canSend(
+          makeSetting(true, { webhookUrl: 'https://discord.com/api/webhooks/123/abc' }),
+          [],
+        ),
+      ).toBe(true);
     });
   });
 

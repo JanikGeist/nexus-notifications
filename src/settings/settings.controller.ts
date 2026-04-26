@@ -45,10 +45,7 @@ export class SettingsController {
 
   @Delete('push-subscription')
   @HttpCode(HttpStatus.NO_CONTENT)
-  async removePush(
-    @Body() dto: { endpoint: string },
-    @CurrentIdentity() identity: Identity,
-  ) {
+  async removePush(@Body() dto: { endpoint: string }, @CurrentIdentity() identity: Identity) {
     await this.settings.removePushSubscription(identity.userId, dto.endpoint);
   }
 }

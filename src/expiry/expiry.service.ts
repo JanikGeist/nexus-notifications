@@ -14,10 +14,7 @@ export class ExpiryService {
 
     const result = await this.prisma.notification.deleteMany({
       where: {
-        OR: [
-          { expiresAt: { lte: new Date() } },
-          { deletedAt: { lte: sevenDaysAgo } },
-        ],
+        OR: [{ expiresAt: { lte: new Date() } }, { deletedAt: { lte: sevenDaysAgo } }],
       },
     });
 

@@ -7,11 +7,25 @@ jest.mock('web-push');
 const mockedWebPush = jest.mocked(webPush);
 
 function makeSetting(enabled: boolean): UserChannelSetting {
-  return { id: 's-1', userId: 'u-1', channel: 'browser', enabled, config: null, updatedAt: new Date() };
+  return {
+    id: 's-1',
+    userId: 'u-1',
+    channel: 'browser',
+    enabled,
+    config: null,
+    updatedAt: new Date(),
+  };
 }
 
 function makeSub(endpoint: string): WebPushSubscription {
-  return { id: `sub-${endpoint}`, userId: 'u-1', endpoint, p256dh: 'p256dh-key', auth: 'auth-key', createdAt: new Date() };
+  return {
+    id: `sub-${endpoint}`,
+    userId: 'u-1',
+    endpoint,
+    p256dh: 'p256dh-key',
+    auth: 'auth-key',
+    createdAt: new Date(),
+  };
 }
 
 const originalEnv = process.env;
@@ -27,7 +41,9 @@ describe('BrowserChannelHandler', () => {
       VAPID_SUBJECT: 'mailto:admin@example.com',
     };
     handler = new BrowserChannelHandler();
-    mockedWebPush.sendNotification.mockResolvedValue({} as Awaited<ReturnType<typeof webPush.sendNotification>>);
+    mockedWebPush.sendNotification.mockResolvedValue(
+      {} as Awaited<ReturnType<typeof webPush.sendNotification>>,
+    );
   });
 
   afterEach(() => {
@@ -45,7 +61,9 @@ describe('BrowserChannelHandler', () => {
     });
 
     it('returns false when setting.enabled is false even with subscriptions', () => {
-      expect(handler.canSend(makeSetting(false), [makeSub('https://push.example.com')])).toBe(false);
+      expect(handler.canSend(makeSetting(false), [makeSub('https://push.example.com')])).toBe(
+        false,
+      );
     });
 
     it('returns true when setting.enabled is true and subscriptions exist', () => {
@@ -79,7 +97,9 @@ describe('BrowserChannelHandler', () => {
     it('sends a JSON payload with title and body', async () => {
       await handler.send(message, undefined, recipient, null, [makeSub('https://push.a.com')]);
 
-      const [, payload] = mockedWebPush.sendNotification.mock.calls[0]! as Parameters<typeof webPush.sendNotification>;
+      const [, payload] = mockedWebPush.sendNotification.mock.calls[0]! as Parameters<
+        typeof webPush.sendNotification
+      >;
       const parsed = JSON.parse(payload as string) as Record<string, unknown>;
       expect(parsed).toMatchObject({ title: 'Push test', body: 'Hello' });
     });
@@ -93,9 +113,15 @@ describe('BrowserChannelHandler', () => {
         [makeSub('https://push.a.com')],
       );
 
-      const [, payload] = mockedWebPush.sendNotification.mock.calls[0]! as Parameters<typeof webPush.sendNotification>;
+      const [, payload] = mockedWebPush.sendNotification.mock.calls[0]! as Parameters<
+        typeof webPush.sendNotification
+      >;
       const parsed = JSON.parse(payload as string) as Record<string, unknown>;
-      expect(parsed).toMatchObject({ title: 'Override Title', body: 'Override Body', icon: '/icon.png' });
+      expect(parsed).toMatchObject({
+        title: 'Override Title',
+        body: 'Override Body',
+        icon: '/icon.png',
+      });
     });
 
     it('throws InternalServerErrorException when VAPID keys are not configured', async () => {
@@ -109,9 +135,9 @@ describe('BrowserChannelHandler', () => {
     it('re-throws when webPush.sendNotification rejects', async () => {
       mockedWebPush.sendNotification.mockRejectedValue(new Error('Push failed'));
 
-      await expect(handler.send(message, undefined, recipient, null, [makeSub('https://push.a.com')])).rejects.toThrow(
-        'Push failed',
-      );
+      await expect(
+        handler.send(message, undefined, recipient, null, [makeSub('https://push.a.com')]),
+      ).rejects.toThrow('Push failed');
     });
   });
 });

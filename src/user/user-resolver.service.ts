@@ -16,7 +16,7 @@ export class UserResolverService {
     if (res.status === 404) throw new NotFoundException(`User "${userId}" not found`);
     if (!res.ok) throw new InternalServerErrorException('Failed to resolve user from nexus-user');
 
-    const data = await res.json() as { id: string; email: string; username: string };
+    const data = (await res.json()) as { id: string; email: string; username: string };
     return { userId: data.id, email: data.email, username: data.username };
   }
 
@@ -35,7 +35,7 @@ export class UserResolverService {
       throw new InternalServerErrorException('Failed to resolve users by role from nexus-user');
     }
 
-    const data = await res.json() as { id: string; email: string; username: string }[];
+    const data = (await res.json()) as { id: string; email: string; username: string }[];
     return data.map((u) => ({ userId: u.id, email: u.email, username: u.username }));
   }
 

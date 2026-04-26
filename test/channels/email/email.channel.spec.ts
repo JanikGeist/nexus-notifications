@@ -9,7 +9,14 @@ const HBS_TEMPLATE = '<html>{{title}} {{body}} {{username}}</html>';
 const originalEnv = process.env;
 
 function makeSetting(enabled: boolean): UserChannelSetting {
-  return { id: 's-1', userId: 'u-1', channel: 'email', enabled, config: null, updatedAt: new Date() };
+  return {
+    id: 's-1',
+    userId: 'u-1',
+    channel: 'email',
+    enabled,
+    config: null,
+    updatedAt: new Date(),
+  };
 }
 
 function makeHandler(): EmailChannelHandler {

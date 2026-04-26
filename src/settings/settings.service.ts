@@ -29,7 +29,9 @@ export class SettingsService {
     if (channel === 'discord' && dto.config?.['webhookUrl']) {
       const url = String(dto.config['webhookUrl']);
       if (!url.startsWith('https://discord.com/api/webhooks/')) {
-        throw new BadRequestException('Discord webhook URL must start with https://discord.com/api/webhooks/');
+        throw new BadRequestException(
+          'Discord webhook URL must start with https://discord.com/api/webhooks/',
+        );
       }
     }
 

@@ -3,7 +3,7 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as Handlebars from 'handlebars';
-import type { UserChannelSetting, WebPushSubscription } from '@prisma/client';
+import type { UserChannelSetting } from '@prisma/client';
 import type { ChannelHandler, ChannelMessage, RecipientContext } from '../channel.interface';
 
 interface EmailOverride {

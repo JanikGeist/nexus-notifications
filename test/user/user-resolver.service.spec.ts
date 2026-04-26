@@ -98,7 +98,9 @@ describe('UserResolverService', () => {
 
     it('throws InternalServerErrorException on error response', async () => {
       mockFetch(500, {});
-      await expect(service.resolveByRole('ROLE_USER')).rejects.toThrow(InternalServerErrorException);
+      await expect(service.resolveByRole('ROLE_USER')).rejects.toThrow(
+        InternalServerErrorException,
+      );
     });
   });
 
@@ -106,8 +108,16 @@ describe('UserResolverService', () => {
     it('resolves each user individually', async () => {
       jest
         .spyOn(global, 'fetch')
-        .mockResolvedValueOnce({ ok: true, status: 200, json: () => Promise.resolve({ id: 'u-1', email: 'a@example.com', username: 'alice' }) } as Response)
-        .mockResolvedValueOnce({ ok: true, status: 200, json: () => Promise.resolve({ id: 'u-2', email: 'b@example.com', username: 'bob' }) } as Response);
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ id: 'u-1', email: 'a@example.com', username: 'alice' }),
+        } as Response)
+        .mockResolvedValueOnce({
+          ok: true,
+          status: 200,
+          json: () => Promise.resolve({ id: 'u-2', email: 'b@example.com', username: 'bob' }),
+        } as Response);
 
       const result = await service.resolveByIds(['u-1', 'u-2']);
 

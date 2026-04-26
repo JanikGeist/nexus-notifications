@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { UserChannelSetting, WebPushSubscription } from '@prisma/client';
+import type { UserChannelSetting } from '@prisma/client';
 import type { ChannelHandler, ChannelMessage, RecipientContext } from '../channel.interface';
 
 interface DiscordConfig {

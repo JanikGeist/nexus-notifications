@@ -7,7 +7,10 @@ import type { Prisma } from '@prisma/client';
 
 type NotificationWithChannels = Prisma.NotificationGetPayload<{ include: { channels: true } }>;
 
-function makeNotification(channels: string[], payload: Prisma.JsonValue | null = null): NotificationWithChannels {
+function makeNotification(
+  channels: string[],
+  payload: Prisma.JsonValue | null = null,
+): NotificationWithChannels {
   return {
     id: 'notif-1',
     recipientId: 'u-1',
@@ -69,7 +72,9 @@ describe('ChannelDispatcherService', () => {
       await service.dispatch(notification, RECIPIENT);
 
       expect(prisma.notificationDelivery.create).toHaveBeenCalledWith(
-        expect.objectContaining({ data: expect.objectContaining({ status: 'pending', attempts: 1 }) }),
+        expect.objectContaining({
+          data: expect.objectContaining({ status: 'pending', attempts: 1 }),
+        }),
       );
       expect(emailHandler.send).toHaveBeenCalledWith(
         { title: 'Test Title', body: 'Test Body' },
@@ -84,7 +89,9 @@ describe('ChannelDispatcherService', () => {
     });
 
     it('passes the channel-specific payload override to the handler', async () => {
-      const notification = makeNotification(['email'], { email: { subject: 'Custom' } } as Prisma.JsonValue);
+      const notification = makeNotification(['email'], {
+        email: { subject: 'Custom' },
+      } as Prisma.JsonValue);
       const service = makeService();
 
       await service.dispatch(notification, RECIPIENT);
@@ -99,7 +106,14 @@ describe('ChannelDispatcherService', () => {
     });
 
     it('passes the resolved UserChannelSetting to the handler', async () => {
-      const setting = { id: 's-1', userId: 'u-1', channel: 'email', enabled: true, config: null, updatedAt: new Date() };
+      const setting = {
+        id: 's-1',
+        userId: 'u-1',
+        channel: 'email',
+        enabled: true,
+        config: null,
+        updatedAt: new Date(),
+      };
       prisma.userChannelSetting.findMany.mockResolvedValue([setting]);
       const notification = makeNotification(['email']);
       const service = makeService();
@@ -195,7 +209,14 @@ describe('ChannelDispatcherService', () => {
     });
 
     it('passes subscriptions to the browser handler', async () => {
-      const sub = { id: 'sub-1', userId: 'u-1', endpoint: 'https://push.example.com', p256dh: 'key', auth: 'auth', createdAt: new Date() };
+      const sub = {
+        id: 'sub-1',
+        userId: 'u-1',
+        endpoint: 'https://push.example.com',
+        p256dh: 'key',
+        auth: 'auth',
+        createdAt: new Date(),
+      };
       prisma.webPushSubscription.findMany.mockResolvedValue([sub]);
       const browserHandler = makeHandler('browser');
       const service = makeService([browserHandler]);

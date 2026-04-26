@@ -21,7 +21,16 @@ describe('SettingsService', () => {
 
   describe('getChannelSettings', () => {
     it('returns all channel settings for the user', async () => {
-      const rows = [{ id: 's-1', userId: 'u-1', channel: 'email', enabled: true, config: null, updatedAt: new Date() }];
+      const rows = [
+        {
+          id: 's-1',
+          userId: 'u-1',
+          channel: 'email',
+          enabled: true,
+          config: null,
+          updatedAt: new Date(),
+        },
+      ];
       prisma.userChannelSetting.findMany.mockResolvedValue(rows);
 
       const result = await service.getChannelSettings('u-1');
@@ -33,7 +42,14 @@ describe('SettingsService', () => {
 
   describe('upsertChannelSetting', () => {
     it('upserts a setting with config', async () => {
-      const row = { id: 's-1', userId: 'u-1', channel: 'discord', enabled: true, config: { webhookUrl: 'https://discord.com/api/webhooks/123/abc' }, updatedAt: new Date() };
+      const row = {
+        id: 's-1',
+        userId: 'u-1',
+        channel: 'discord',
+        enabled: true,
+        config: { webhookUrl: 'https://discord.com/api/webhooks/123/abc' },
+        updatedAt: new Date(),
+      };
       prisma.userChannelSetting.upsert.mockResolvedValue(row);
 
       const result = await service.upsertChannelSetting('u-1', 'discord', {
@@ -70,7 +86,14 @@ describe('SettingsService', () => {
     });
 
     it('accepts a valid discord.com webhook URL', async () => {
-      const row = { id: 's-1', userId: 'u-1', channel: 'discord', enabled: true, config: { webhookUrl: 'https://discord.com/api/webhooks/123/abc' }, updatedAt: new Date() };
+      const row = {
+        id: 's-1',
+        userId: 'u-1',
+        channel: 'discord',
+        enabled: true,
+        config: { webhookUrl: 'https://discord.com/api/webhooks/123/abc' },
+        updatedAt: new Date(),
+      };
       prisma.userChannelSetting.upsert.mockResolvedValue(row);
 
       await expect(
@@ -82,7 +105,14 @@ describe('SettingsService', () => {
     });
 
     it('does not validate webhookUrl for non-discord channels', async () => {
-      const row = { id: 's-1', userId: 'u-1', channel: 'custom', enabled: true, config: { webhookUrl: 'http://internal:8080' }, updatedAt: new Date() };
+      const row = {
+        id: 's-1',
+        userId: 'u-1',
+        channel: 'custom',
+        enabled: true,
+        config: { webhookUrl: 'http://internal:8080' },
+        updatedAt: new Date(),
+      };
       prisma.userChannelSetting.upsert.mockResolvedValue(row);
 
       await expect(
@@ -94,7 +124,14 @@ describe('SettingsService', () => {
     });
 
     it('uses Prisma.DbNull when config is omitted', async () => {
-      const row = { id: 's-1', userId: 'u-1', channel: 'email', enabled: false, config: null, updatedAt: new Date() };
+      const row = {
+        id: 's-1',
+        userId: 'u-1',
+        channel: 'email',
+        enabled: false,
+        config: null,
+        updatedAt: new Date(),
+      };
       prisma.userChannelSetting.upsert.mockResolvedValue(row);
 
       await service.upsertChannelSetting('u-1', 'email', { enabled: false });
@@ -107,7 +144,14 @@ describe('SettingsService', () => {
 
   describe('registerPushSubscription', () => {
     it('upserts a push subscription', async () => {
-      const row = { id: 'sub-1', userId: 'u-1', endpoint: 'https://push.example.com', p256dh: 'key', auth: 'auth', createdAt: new Date() };
+      const row = {
+        id: 'sub-1',
+        userId: 'u-1',
+        endpoint: 'https://push.example.com',
+        p256dh: 'key',
+        auth: 'auth',
+        createdAt: new Date(),
+      };
       prisma.webPushSubscription.upsert.mockResolvedValue(row);
 
       const result = await service.registerPushSubscription('u-1', {

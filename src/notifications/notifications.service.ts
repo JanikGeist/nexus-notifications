@@ -149,7 +149,8 @@ export class NotificationsService {
       return this.userResolver.resolveByRole(dto.recipientRole);
     }
 
-    if (!dto.recipientUserIds?.length) throw new BadRequestException('recipientUserIds is required');
+    if (!dto.recipientUserIds?.length)
+      throw new BadRequestException('recipientUserIds is required');
     return this.userResolver.resolveByIds(dto.recipientUserIds);
   }
 }
