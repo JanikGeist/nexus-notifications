@@ -10,6 +10,7 @@ export class UserResolverService {
 
     const res = await fetch(`${baseUrl}/internal/users/${encodeURIComponent(userId)}`, {
       headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5000),
     });
 
     if (res.status === 404) throw new NotFoundException(`User "${userId}" not found`);
@@ -27,7 +28,7 @@ export class UserResolverService {
 
     const res = await fetch(
       `${baseUrl}/internal/users/by-role?roles=${roles.map(encodeURIComponent).join(',')}`,
-      { headers: { Authorization: `Bearer ${token}` } },
+      { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(5000) },
     );
 
     if (!res.ok) {
@@ -64,6 +65,7 @@ export class UserResolverService {
 
     const res = await fetch(`${baseUrl}/internal/role-hierarchy`, {
       headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(5000),
     });
 
     if (!res.ok) throw new Error(`Hierarchy fetch failed: ${res.status}`);

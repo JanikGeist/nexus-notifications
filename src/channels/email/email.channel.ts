@@ -26,7 +26,8 @@ export class EmailChannelHandler implements ChannelHandler {
   }
 
   static buildToken(userId: string): string {
-    const secret = process.env['UNSUBSCRIBE_SECRET'] ?? process.env['INTERNAL_JWT_SECRET'] ?? '';
+    const secret = process.env['UNSUBSCRIBE_SECRET'];
+    if (!secret) throw new Error('UNSUBSCRIBE_SECRET is not configured');
     return crypto.createHmac('sha256', secret).update(userId).digest('hex');
   }
 
@@ -48,9 +49,16 @@ export class EmailChannelHandler implements ChannelHandler {
     const emailOverride = override as EmailOverride | undefined;
     const subject = emailOverride?.subject ?? message.title;
     const unsubscribeUrl = this.buildUnsubscribeUrl(recipient.userId);
+    const safe = (s: string): Handlebars.SafeString =>
+      new Handlebars.SafeString(Handlebars.escapeExpression(s));
     const htmlBody =
       emailOverride?.htmlBody ??
-      this.template({ title: message.title, body: message.body, username: recipient.username, unsubscribeUrl });
+      this.template({
+        title: safe(message.title),
+        body: safe(message.body),
+        username: safe(recipient.username),
+        unsubscribeUrl: safe(unsubscribeUrl),
+      });
 
     const apiKey = process.env['MAILGUN_API_KEY'];
     const domain = process.env['MAILGUN_DOMAIN'];
