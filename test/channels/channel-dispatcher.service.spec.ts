@@ -18,6 +18,8 @@ function makeNotification(
     title: 'Test Title',
     body: 'Test Body',
     payload,
+    data: null,
+    contextKey: null,
     readAt: null,
     deletedAt: null,
     expiresAt: new Date(),
@@ -29,6 +31,7 @@ function makeNotification(
 function makeHandler(channel: string, canSend = true): ChannelHandler {
   return {
     channel,
+    label: channel,
     canSend: jest.fn().mockReturnValue(canSend),
     send: jest.fn().mockResolvedValue(undefined),
   };

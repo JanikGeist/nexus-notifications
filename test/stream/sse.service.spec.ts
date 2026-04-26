@@ -10,6 +10,8 @@ function makeNotification(id: string): Notification {
     title: 'Title',
     body: 'Body',
     payload: null,
+    data: null,
+    contextKey: null,
     readAt: null,
     deletedAt: null,
     expiresAt: new Date(),

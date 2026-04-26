@@ -92,8 +92,8 @@ describe('UserResolverService', () => {
 
       await service.resolveByRole('ROLE_USER');
 
-      const [url] = spy.mock.calls[0]! as Parameters<typeof fetch>;
-      expect(String(url)).toBe('http://nexus-user-web:80/internal/users/by-role?role=ROLE_USER');
+      const [url] = spy.mock.calls[1]! as Parameters<typeof fetch>;
+      expect(String(url)).toBe('http://nexus-user-web:80/internal/users/by-role?roles=ROLE_USER');
     });
 
     it('throws InternalServerErrorException on error response', async () => {

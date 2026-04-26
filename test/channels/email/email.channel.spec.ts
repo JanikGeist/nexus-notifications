@@ -33,6 +33,7 @@ describe('EmailChannelHandler', () => {
       MAILGUN_API_KEY: 'key-test',
       MAILGUN_DOMAIN: 'mg.example.com',
       MAILGUN_FROM: 'Nexus <noreply@mg.example.com>',
+      UNSUBSCRIBE_SECRET: 'test-secret',
     };
     handler = makeHandler();
   });

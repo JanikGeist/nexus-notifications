@@ -20,6 +20,7 @@ function makeStoredNotification(recipientId = 'u-1'): NotificationWithChannels {
     body: 'World',
     payload: { email: { subject: 'internal' } },
     data: null,
+    contextKey: null,
     readAt: null,
     deletedAt: null,
     expiresAt: new Date(),
@@ -258,7 +259,7 @@ describe('NotificationsService', () => {
         null,
       );
 
-      expect(dispatcher.dispatch).toHaveBeenCalledWith(stored, RECIPIENT);
+      expect(dispatcher.dispatch).toHaveBeenCalledWith(stored, RECIPIENT, expect.any(Object));
     });
 
     it('sends to every resolved recipient', async () => {
