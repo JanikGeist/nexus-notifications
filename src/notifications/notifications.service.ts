@@ -89,10 +89,39 @@ export class NotificationsService {
     return n;
   }
 
+  async markUnread(id: string, userId: string): Promise<PublicNotification> {
+    const { payload: _p, ...n } = await this.prisma.notification.update({
+      where: { id, recipientId: userId, deletedAt: null },
+      data: { readAt: null },
+    });
+    return n;
+  }
+
   async markAllRead(userId: string): Promise<void> {
     await this.prisma.notification.updateMany({
       where: { recipientId: userId, readAt: null, deletedAt: null },
       data: { readAt: new Date() },
+    });
+  }
+
+  async bulkMarkRead(ids: string[], userId: string): Promise<void> {
+    await this.prisma.notification.updateMany({
+      where: { id: { in: ids }, recipientId: userId, deletedAt: null },
+      data: { readAt: new Date() },
+    });
+  }
+
+  async bulkMarkUnread(ids: string[], userId: string): Promise<void> {
+    await this.prisma.notification.updateMany({
+      where: { id: { in: ids }, recipientId: userId, deletedAt: null },
+      data: { readAt: null },
+    });
+  }
+
+  async bulkDelete(ids: string[], userId: string): Promise<void> {
+    await this.prisma.notification.updateMany({
+      where: { id: { in: ids }, recipientId: userId, deletedAt: null },
+      data: { deletedAt: new Date() },
     });
   }
 
