@@ -2,13 +2,21 @@ import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
+import * as jwt from 'jsonwebtoken';
 import * as Handlebars from 'handlebars';
 import type { UserChannelSetting } from '@prisma/client';
 import type { ChannelHandler, ChannelMessage, RecipientContext } from '../channel.interface';
 
+const FILES_URL = process.env['FILES_URL'] ?? 'http://nexus-files:3000';
+const INTERNAL_JWT_SECRET = process.env['INTERNAL_JWT_SECRET'] ?? '';
+const INTERNAL_JWT_ISSUER = process.env['INTERNAL_JWT_ISSUER'] ?? 'http://auth.localhost';
+
+const INLINE_CID = 'plant-photo';
+
 interface EmailOverride {
   subject?: string;
   htmlBody?: string;
+  photoFileId?: string;
 }
 
 @Injectable()
@@ -70,28 +78,100 @@ export class EmailChannelHandler implements ChannelHandler {
     }
 
     const apiBase = region === 'eu' ? 'api.eu.mailgun.net' : 'api.mailgun.net';
+    const apiUrl = `https://${apiBase}/v3/${domain}/messages`;
+    const auth = `Basic ${Buffer.from(`api:${apiKey}`).toString('base64')}`;
 
-    const formData = new URLSearchParams({
-      from,
-      to: recipient.email,
-      subject,
-      html: htmlBody,
-      text: message.body,
-    });
+    if (emailOverride?.photoFileId) {
+      await this.sendWithInlinePhoto(
+        apiUrl,
+        auth,
+        from,
+        recipient.email,
+        subject,
+        htmlBody,
+        message.body,
+        emailOverride.photoFileId,
+      );
+    } else {
+      await this.sendPlain(apiUrl, auth, from, recipient.email, subject, htmlBody, message.body);
+    }
+  }
 
-    const res = await fetch(`https://${apiBase}/v3/${domain}/messages`, {
+  private async sendPlain(
+    apiUrl: string,
+    auth: string,
+    from: string,
+    to: string,
+    subject: string,
+    html: string,
+    text: string,
+  ): Promise<void> {
+    const body = new URLSearchParams({ from, to, subject, html, text });
+    const res = await fetch(apiUrl, {
       method: 'POST',
-      headers: {
-        Authorization: `Basic ${Buffer.from(`api:${apiKey}`).toString('base64')}`,
-        'Content-Type': 'application/x-www-form-urlencoded',
-      },
-      body: formData.toString(),
+      headers: { Authorization: auth, 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
     });
-
     if (!res.ok) {
-      const text = await res.text();
-      this.logger.error(`Mailgun error ${res.status}: ${text}`);
+      const err = await res.text();
+      this.logger.error(`Mailgun error ${res.status}: ${err}`);
       throw new Error(`Mailgun delivery failed: ${res.status}`);
     }
+  }
+
+  private async sendWithInlinePhoto(
+    apiUrl: string,
+    auth: string,
+    from: string,
+    to: string,
+    subject: string,
+    html: string,
+    text: string,
+    photoFileId: string,
+  ): Promise<void> {
+    const { bytes, contentType } = await this.fetchFileBytes(photoFileId);
+
+    const form = new FormData();
+    form.append('from', from);
+    form.append('to', to);
+    form.append('subject', subject);
+    form.append('html', html);
+    form.append('text', text);
+    form.append('inline', new Blob([bytes], { type: contentType }), INLINE_CID);
+
+    const res = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { Authorization: auth },
+      body: form,
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      this.logger.error(`Mailgun error ${res.status}: ${err}`);
+      throw new Error(`Mailgun delivery failed: ${res.status}`);
+    }
+  }
+
+  private async fetchFileBytes(
+    fileId: string,
+  ): Promise<{ bytes: ArrayBuffer; contentType: string; filename: string }> {
+    const token = jwt.sign({ caller: 'nexus-notifications' }, INTERNAL_JWT_SECRET, {
+      algorithm: 'HS256',
+      issuer: INTERNAL_JWT_ISSUER,
+      expiresIn: 60,
+    });
+
+    const res = await fetch(`${FILES_URL}/internal/files/${fileId}/stream`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+
+    if (!res.ok) throw new Error(`Failed to fetch file ${fileId}: ${res.status}`);
+
+    const contentType = res.headers.get('content-type') ?? 'application/octet-stream';
+    const disposition = res.headers.get('content-disposition') ?? '';
+    const filenameMatch = disposition.match(/filename="([^"]+)"/);
+    const filename = filenameMatch?.[1] ? decodeURIComponent(filenameMatch[1]) : INLINE_CID;
+
+    const bytes = await res.arrayBuffer();
+    return { bytes, contentType, filename };
   }
 }
