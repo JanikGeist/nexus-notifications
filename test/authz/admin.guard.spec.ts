@@ -19,16 +19,16 @@ describe('AdminGuard', () => {
 
   it('returns true when the user has ROLE_ADMIN', () => {
     const ctx = makeContext({
-      'x-user-id': 'admin-1',
-      'x-user-roles': 'ROLE_ADMIN,ROLE_USER',
+      'x-auth-request-user': 'admin-1',
+      'x-auth-request-groups': 'ROLE_ADMIN,ROLE_USER',
     });
     expect(guard.canActivate(ctx)).toBe(true);
   });
 
   it('throws 403 when user is authenticated but lacks ROLE_ADMIN', () => {
     const ctx = makeContext({
-      'x-user-id': 'user-1',
-      'x-user-roles': 'ROLE_USER',
+      'x-auth-request-user': 'user-1',
+      'x-auth-request-groups': 'ROLE_USER',
     });
     expect(() => guard.canActivate(ctx)).toThrow(ForbiddenException);
   });
