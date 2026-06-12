@@ -33,5 +33,8 @@ export function parseRolesHeader(header: string): string[] {
 }
 
 function filterRoles(roles: string[]): string[] {
-  return roles.filter((r) => r.startsWith('ROLE_'));
+  // oauth2-proxy prefixes Keycloak realm roles with "role:" in the groups header.
+  return roles
+    .map((r) => (r.startsWith('role:') ? r.slice(5) : r))
+    .filter((r) => r.startsWith('ROLE_'));
 }
