@@ -11,6 +11,9 @@
         "outDir": "dist/src",
         "watchAssets": true
       }
+    ],
+    "plugins": [
+      { "name": "@nestjs/swagger", "options": { "introspectComments": true } }
     ]
   }
 }
