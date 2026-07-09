@@ -104,6 +104,34 @@ describe('SettingsService', () => {
       ).resolves.toEqual(row);
     });
 
+    it('throws BadRequestException for an ntfy topic with illegal characters', async () => {
+      await expect(
+        service.upsertChannelSetting('u-1', 'ntfy', {
+          enabled: true,
+          config: { topic: 'nexus/alice' },
+        }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('accepts a valid ntfy topic', async () => {
+      const row = {
+        id: 's-1',
+        userId: 'u-1',
+        channel: 'ntfy',
+        enabled: true,
+        config: { topic: 'nexus_alice' },
+        updatedAt: new Date(),
+      };
+      prisma.userChannelSetting.upsert.mockResolvedValue(row);
+
+      await expect(
+        service.upsertChannelSetting('u-1', 'ntfy', {
+          enabled: true,
+          config: { topic: 'nexus_alice' },
+        }),
+      ).resolves.toEqual(row);
+    });
+
     it('does not validate webhookUrl for non-discord channels', async () => {
       const row = {
         id: 's-1',

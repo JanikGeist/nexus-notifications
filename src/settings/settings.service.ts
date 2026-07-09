@@ -35,6 +35,17 @@ export class SettingsService {
       }
     }
 
+    if (channel === 'ntfy' && dto.config?.['topic']) {
+      const topic = String(dto.config['topic']);
+      // ntfy topic rules: 1-64 chars, only [-_A-Za-z0-9]. Reject anything else
+      // so it maps to a safe URL/topic segment.
+      if (!/^[-_A-Za-z0-9]{1,64}$/.test(topic)) {
+        throw new BadRequestException(
+          'ntfy topic may only contain letters, numbers, "-" and "_" (max 64 chars)',
+        );
+      }
+    }
+
     return this.prisma.userChannelSetting.upsert({
       where: { userId_channel: { userId, channel } },
       create: {
