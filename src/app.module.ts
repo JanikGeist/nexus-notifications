@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 import { PrismaModule } from './prisma/prisma.module';
-import { AuthzModule } from './authz/authz.module';
+import { AuthzModule } from '@janikgeist/nexus-authz';
 import { StreamModule } from './stream/stream.module';
 import { ChannelsModule } from './channels/channels.module';
 import { UserModule } from './user/user.module';
@@ -16,7 +16,7 @@ import { HealthController } from './health/health.controller';
   imports: [
     ScheduleModule.forRoot(),
     PrismaModule,
-    AuthzModule,
+    AuthzModule.forRoot({ serviceName: 'nexus-notifications' }),
     StreamModule,
     ChannelsModule,
     UserModule,

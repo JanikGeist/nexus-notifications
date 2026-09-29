@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import { InternalServerErrorException } from '@nestjs/common';
+import { DelegationTokenService, resolveAuthzOptions } from '@janikgeist/nexus-authz';
 import { EmailChannelHandler } from '../../../src/channels/email/email.channel';
 import type { ChannelHandler } from '../../../src/channels/channel.interface';
 import type { UserChannelSetting } from '@prisma/client';
@@ -19,9 +20,17 @@ function makeSetting(enabled: boolean): UserChannelSetting {
   };
 }
 
+const TOKENS = new DelegationTokenService(
+  resolveAuthzOptions({
+    serviceName: 'nexus-notifications',
+    secret: 'test-secret-at-least-32-bytes-long!!',
+    issuer: 'http://auth.test',
+  }),
+);
+
 function makeHandler(): EmailChannelHandler {
   jest.spyOn(fs, 'readFileSync').mockReturnValue(HBS_TEMPLATE);
-  return new EmailChannelHandler();
+  return new EmailChannelHandler(TOKENS);
 }
 
 describe('EmailChannelHandler', () => {

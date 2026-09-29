@@ -1,3 +1,4 @@
+import { DelegationTokenService, resolveAuthzOptions } from '@janikgeist/nexus-authz';
 import { DiscordChannelHandler } from '../../../src/channels/discord/discord.channel';
 import type { ChannelHandler } from '../../../src/channels/channel.interface';
 import type { Prisma, UserChannelSetting } from '@prisma/client';
@@ -6,11 +7,19 @@ function makeSetting(enabled: boolean, config: Prisma.JsonValue | null = null): 
   return { id: 's-1', userId: 'u-1', channel: 'discord', enabled, config, updatedAt: new Date() };
 }
 
+const TOKENS = new DelegationTokenService(
+  resolveAuthzOptions({
+    serviceName: 'nexus-notifications',
+    secret: 'test-secret-at-least-32-bytes-long!!',
+    issuer: 'http://auth.test',
+  }),
+);
+
 describe('DiscordChannelHandler', () => {
   let handler: ChannelHandler;
 
   beforeEach(() => {
-    handler = new DiscordChannelHandler();
+    handler = new DiscordChannelHandler(TOKENS);
     jest.restoreAllMocks();
   });
 

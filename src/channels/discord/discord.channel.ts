@@ -1,11 +1,9 @@
 import { Injectable, Logger } from '@nestjs/common';
-import * as jwt from 'jsonwebtoken';
+import { DelegationTokenService } from '@janikgeist/nexus-authz';
 import type { UserChannelSetting } from '@prisma/client';
 import type { ChannelHandler, ChannelMessage, RecipientContext } from '../channel.interface';
 
 const FILES_URL = process.env['FILES_URL'] ?? 'http://nexus-files:3000';
-const INTERNAL_JWT_SECRET = process.env['INTERNAL_JWT_SECRET'] ?? '';
-const INTERNAL_JWT_ISSUER = process.env['INTERNAL_JWT_ISSUER'] ?? 'http://auth.localhost';
 
 interface DiscordConfig {
   webhookUrl?: string;
@@ -23,6 +21,8 @@ export class DiscordChannelHandler implements ChannelHandler {
   readonly label = 'Discord';
 
   private readonly logger = new Logger(DiscordChannelHandler.name);
+
+  constructor(private readonly tokens: DelegationTokenService) {}
 
   canSend(setting: UserChannelSetting | null): boolean {
     if (!setting || !setting.enabled) return false;
@@ -110,11 +110,7 @@ export class DiscordChannelHandler implements ChannelHandler {
   private async fetchFileBytes(
     fileId: string,
   ): Promise<{ bytes: ArrayBuffer; contentType: string; filename: string }> {
-    const token = jwt.sign({ caller: 'nexus-notifications' }, INTERNAL_JWT_SECRET, {
-      algorithm: 'HS256',
-      issuer: INTERNAL_JWT_ISSUER,
-      expiresIn: 60,
-    });
+    const token = this.tokens.sign();
 
     const res = await fetch(`${FILES_URL}/internal/files/${fileId}/stream`, {
       headers: { Authorization: `Bearer ${token}` },

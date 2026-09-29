@@ -1,5 +1,5 @@
 import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
-import { DelegationGuard } from '../authz/delegation.guard';
+import { DelegationGuard } from '@janikgeist/nexus-authz';
 import { NotificationsService } from '../notifications/notifications.service';
 import { SendNotificationDto } from '../notifications/dto/send-notification.dto';
 
