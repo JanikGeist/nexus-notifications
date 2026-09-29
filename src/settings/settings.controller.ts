@@ -11,9 +11,7 @@ import {
   Put,
   UseGuards,
 } from '@nestjs/common';
-import { ForwardedIdentityGuard } from '../authz/forwarded-identity.guard';
-import { CurrentIdentity } from '../authz/identity.decorator';
-import type { Identity } from '../authz/identity';
+import { CurrentIdentity, ForwardedIdentityGuard, type Identity } from '@janikgeist/nexus-authz';
 import { SettingsService } from './settings.service';
 import { UpsertChannelSettingDto } from './dto/upsert-channel-setting.dto';
 import { RegisterPushDto } from './dto/register-push.dto';

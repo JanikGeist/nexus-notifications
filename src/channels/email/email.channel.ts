@@ -2,14 +2,12 @@ import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import * as jwt from 'jsonwebtoken';
+import { DelegationTokenService } from '@janikgeist/nexus-authz';
 import * as Handlebars from 'handlebars';
 import type { UserChannelSetting } from '@prisma/client';
 import type { ChannelHandler, ChannelMessage, RecipientContext } from '../channel.interface';
 
 const FILES_URL = process.env['FILES_URL'] ?? 'http://nexus-files:3000';
-const INTERNAL_JWT_SECRET = process.env['INTERNAL_JWT_SECRET'] ?? '';
-const INTERNAL_JWT_ISSUER = process.env['INTERNAL_JWT_ISSUER'] ?? 'http://auth.localhost';
 
 const INLINE_CID = 'plant-photo';
 
@@ -27,7 +25,7 @@ export class EmailChannelHandler implements ChannelHandler {
   private readonly logger = new Logger(EmailChannelHandler.name);
   private readonly template: HandlebarsTemplateDelegate;
 
-  constructor() {
+  constructor(private readonly tokens: DelegationTokenService) {
     const tplPath = path.join(__dirname, 'templates', 'notification.hbs');
     const source = fs.readFileSync(tplPath, 'utf8');
     this.template = Handlebars.compile(source);
@@ -154,11 +152,7 @@ export class EmailChannelHandler implements ChannelHandler {
   private async fetchFileBytes(
     fileId: string,
   ): Promise<{ bytes: ArrayBuffer; contentType: string; filename: string }> {
-    const token = jwt.sign({ caller: 'nexus-notifications' }, INTERNAL_JWT_SECRET, {
-      algorithm: 'HS256',
-      issuer: INTERNAL_JWT_ISSUER,
-      expiresIn: 60,
-    });
+    const token = this.tokens.sign();
 
     const res = await fetch(`${FILES_URL}/internal/files/${fileId}/stream`, {
       headers: { Authorization: `Bearer ${token}` },

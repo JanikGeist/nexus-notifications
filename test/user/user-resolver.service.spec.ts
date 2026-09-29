@@ -1,4 +1,5 @@
 import { InternalServerErrorException, NotFoundException } from '@nestjs/common';
+import { DelegationTokenService, resolveAuthzOptions } from '@janikgeist/nexus-authz';
 import { UserResolverService } from '../../src/user/user-resolver.service';
 
 const originalEnv = process.env;
@@ -17,11 +18,13 @@ describe('UserResolverService', () => {
   beforeEach(() => {
     process.env = {
       ...originalEnv,
-      INTERNAL_JWT_SECRET: 'test-secret',
+      INTERNAL_JWT_SECRET: 'test-secret-at-least-32-bytes-long!!',
       INTERNAL_JWT_ISSUER: 'http://auth.localhost',
       NEXUS_USER_INTERNAL_URL: 'http://nexus-user-web:80',
     };
-    service = new UserResolverService();
+    service = new UserResolverService(
+      new DelegationTokenService(resolveAuthzOptions({ serviceName: 'nexus-notifications' })),
+    );
   });
 
   afterEach(() => {
@@ -63,11 +66,6 @@ describe('UserResolverService', () => {
 
     it('throws InternalServerErrorException on non-404 error response', async () => {
       mockFetch(503, {});
-      await expect(service.resolveById('u-1')).rejects.toThrow(InternalServerErrorException);
-    });
-
-    it('throws InternalServerErrorException when INTERNAL_JWT_SECRET is missing', async () => {
-      delete process.env['INTERNAL_JWT_SECRET'];
       await expect(service.resolveById('u-1')).rejects.toThrow(InternalServerErrorException);
     });
   });
