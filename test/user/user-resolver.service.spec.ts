@@ -85,13 +85,24 @@ describe('UserResolverService', () => {
       ]);
     });
 
-    it('calls the by-role endpoint with the role query param', async () => {
+    it('asks nexus-user for the role as-is, in a single call', async () => {
       const spy = mockFetch(200, []);
 
       await service.resolveByRole('ROLE_USER');
 
-      const [url] = spy.mock.calls[1]! as Parameters<typeof fetch>;
+      expect(spy).toHaveBeenCalledTimes(1);
+      const [url] = spy.mock.calls[0]! as Parameters<typeof fetch>;
       expect(String(url)).toBe('http://nexus-user-web:80/internal/users/by-role?roles=ROLE_USER');
+    });
+
+    it('never calls the retired nexus-auth', async () => {
+      const spy = mockFetch(200, []);
+
+      await service.resolveByRole('ROLE_USER');
+
+      for (const [url] of spy.mock.calls as Parameters<typeof fetch>[]) {
+        expect(String(url)).not.toContain('nexus-auth');
+      }
     });
 
     it('throws InternalServerErrorException on error response', async () => {
