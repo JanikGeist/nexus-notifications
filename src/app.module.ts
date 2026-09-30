@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
 import { ScheduleModule } from '@nestjs/schedule';
 import { PrismaModule } from './prisma/prisma.module';
+import { PrismaService } from './prisma/prisma.service';
 import { AuthzModule } from '@janikgeist/nexus-authz';
+import { MessagingModule, prismaIdempotencyStore } from '@janikgeist/nexus-messaging';
 import { StreamModule } from './stream/stream.module';
 import { ChannelsModule } from './channels/channels.module';
 import { UserModule } from './user/user.module';
@@ -17,6 +19,14 @@ import { HealthController } from './health/health.controller';
     ScheduleModule.forRoot(),
     PrismaModule,
     AuthzModule.forRoot({ serviceName: 'nexus-notifications' }),
+    MessagingModule.forRoot({
+      serviceName: 'notifications',
+      idempotency: {
+        inject: [PrismaService],
+        useFactory: (prisma: PrismaService) =>
+          prismaIdempotencyStore(() => prisma.processedMessage),
+      },
+    }),
     StreamModule,
     ChannelsModule,
     UserModule,

@@ -80,3 +80,14 @@ model WebPushSubscription {
   @@unique([userId, endpoint])
   @@index([userId])
 }
+
+// Messages this service has handled from RabbitMQ, per queue; redelivered
+// duplicates are acked without running the handler again (nexus-messaging).
+model ProcessedMessage {
+  messageId   String   @db.Char(36)
+  consumer    String   @db.VarChar(255)
+  processedAt DateTime @default(now())
+
+  @@id([messageId, consumer])
+  @@index([processedAt])
+}
