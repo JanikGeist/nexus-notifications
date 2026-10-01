@@ -13,6 +13,7 @@ import { InternalNotificationsModule } from './internal/internal-notifications.m
 import { SettingsModule } from './settings/settings.module';
 import { ExpiryModule } from './expiry/expiry.module';
 import { HealthController } from './health/health.controller';
+import { UserCleanupConsumer } from './users/user-cleanup.consumer';
 
 @Module({
   imports: [
@@ -37,5 +38,6 @@ import { HealthController } from './health/health.controller';
     ExpiryModule,
   ],
   controllers: [HealthController],
+  providers: [UserCleanupConsumer],
 })
 export class AppModule {}
