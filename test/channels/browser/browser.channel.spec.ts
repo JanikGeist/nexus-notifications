@@ -124,6 +124,19 @@ describe('BrowserChannelHandler', () => {
       });
     });
 
+    it.each([
+      ['/ai/approvals/123', '/ai/approvals/123'],
+      ['https://evil.example/x', undefined],
+      ['//evil.example/x', undefined],
+      ['/\\evil.example', undefined],
+    ])('passes the click URL %s only when it is a path on the app', async (url, expected) => {
+      await handler.send(message, { url }, recipient, null, [makeSub('https://push.a.com')]);
+      const [, payload] = mockedWebPush.sendNotification.mock.calls[0]! as Parameters<
+        typeof webPush.sendNotification
+      >;
+      expect((JSON.parse(payload as string) as { url?: string }).url).toBe(expected);
+    });
+
     it('throws InternalServerErrorException when VAPID keys are not configured', async () => {
       delete process.env['VAPID_PUBLIC_KEY'];
 
