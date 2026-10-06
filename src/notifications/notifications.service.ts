@@ -23,6 +23,10 @@ export class NotificationsService {
     const recipients = await this.resolveRecipients(dto);
     if (recipients.length === 0) return;
 
+    // ntfy action buttons can carry one-time tokens: they go to the channel
+    // in memory only, never into the stored notification (inbox, SSE, DB).
+    const { stored: storedOverrides, transient } = splitTransientOverrides(dto.channelOverrides);
+
     const ttlDays = dto.ttlDays ?? parseInt(process.env['NOTIFICATION_TTL_DAYS'] ?? '30', 10);
     const expiresAt = new Date(Date.now() + ttlDays * 86_400_000);
 
@@ -34,7 +38,7 @@ export class NotificationsService {
             senderId,
             title: dto.message.title,
             body: dto.message.body,
-            payload: (dto.channelOverrides as Prisma.InputJsonValue) ?? undefined,
+            payload: (storedOverrides as Prisma.InputJsonValue) ?? undefined,
             data: (dto.data as Prisma.InputJsonValue) ?? undefined,
             expiresAt,
             contextKey: dto.contextKey,
@@ -45,10 +49,15 @@ export class NotificationsService {
           include: { channels: true },
         });
 
-        await this.dispatcher.dispatch(notification, recipient, {
-          contextKey: dto.contextKey ?? null,
-          channelRateLimits: dto.channelRateLimits ?? null,
-        });
+        await this.dispatcher.dispatch(
+          notification,
+          recipient,
+          {
+            contextKey: dto.contextKey ?? null,
+            channelRateLimits: dto.channelRateLimits ?? null,
+          },
+          transient,
+        );
       }),
     );
   }
@@ -153,4 +162,17 @@ export class NotificationsService {
       throw new BadRequestException('recipientUserIds is required');
     return this.userResolver.resolveByIds(dto.recipientUserIds);
   }
+}
+
+type Overrides = Record<string, Record<string, unknown>>;
+
+/** Splits off the override fields that must never be stored (today: ntfy `actions`). */
+export function splitTransientOverrides(overrides: Overrides | undefined): {
+  stored: Overrides | undefined;
+  transient: Overrides | undefined;
+} {
+  const actions = overrides?.['ntfy']?.['actions'];
+  if (!overrides || actions === undefined) return { stored: overrides, transient: undefined };
+  const { actions: _actions, ...ntfy } = overrides['ntfy'] ?? {};
+  return { stored: { ...overrides, ntfy }, transient: { ntfy: { actions } } };
 }
