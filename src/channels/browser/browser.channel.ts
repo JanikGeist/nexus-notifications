@@ -7,7 +7,12 @@ interface BrowserOverride {
   title?: string;
   body?: string;
   icon?: string;
+  /** Page opened when the notification is clicked: a path on the web app, e.g. `/ai/approvals/<id>`. */
+  url?: string;
 }
+
+/** Only paths on the app's own origin: a push must never send the user somewhere else. */
+const SAME_SITE_PATH = /^\/(?!\/)[^\s\\]*$/;
 
 @Injectable()
 export class BrowserChannelHandler implements ChannelHandler {
@@ -39,10 +44,12 @@ export class BrowserChannelHandler implements ChannelHandler {
     webPush.setVapidDetails(subject, publicKey, privateKey);
 
     const browserOverride = override as BrowserOverride | undefined;
+    const url = browserOverride?.url;
     const payload = JSON.stringify({
       title: browserOverride?.title ?? message.title,
       body: browserOverride?.body ?? message.body,
       icon: browserOverride?.icon,
+      ...(typeof url === 'string' && SAME_SITE_PATH.test(url) ? { url } : {}),
     });
 
     await Promise.all(
