@@ -207,6 +207,45 @@ describe('NotificationsService', () => {
       expect(createCall.data.payload).toEqual(overrides);
     });
 
+    it('never stores ntfy action buttons, but hands them to the dispatcher', async () => {
+      const actions = [
+        {
+          action: 'http',
+          label: 'Approve',
+          url: 'https://nexusofconstructs.de/api/mcp/approval-actions/a/approve',
+          method: 'POST',
+          headers: { Authorization: 'Bearer one-time' },
+        },
+      ];
+
+      await service.send(
+        {
+          recipientType: 'user',
+          recipientUserId: 'u-1',
+          channels: ['ntfy'],
+          message: { title: 'Hi', body: 'B' },
+          channelOverrides: {
+            ntfy: { click: 'https://x.test/a', actions },
+            browser: { url: '/a' },
+          },
+        },
+        null,
+      );
+
+      const createCall = prisma.notification.create.mock.calls[0]![0];
+      expect(createCall.data.payload).toEqual({
+        ntfy: { click: 'https://x.test/a' },
+        browser: { url: '/a' },
+      });
+      expect(JSON.stringify(createCall.data)).not.toContain('one-time');
+      expect(dispatcher.dispatch).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        expect.anything(),
+        { ntfy: { actions } },
+      );
+    });
+
     it('stores the data field separately from channelOverrides', async () => {
       const inboxData = { linkUrl: '/files/42', actionLabel: 'View File' };
 
@@ -259,7 +298,12 @@ describe('NotificationsService', () => {
         null,
       );
 
-      expect(dispatcher.dispatch).toHaveBeenCalledWith(stored, RECIPIENT, expect.any(Object));
+      expect(dispatcher.dispatch).toHaveBeenCalledWith(
+        stored,
+        RECIPIENT,
+        expect.any(Object),
+        undefined,
+      );
     });
 
     it('sends to every resolved recipient', async () => {

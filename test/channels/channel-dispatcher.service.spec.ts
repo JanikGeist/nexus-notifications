@@ -108,6 +108,25 @@ describe('ChannelDispatcherService', () => {
       );
     });
 
+    it('merges transient fields (never stored) into the channel override', async () => {
+      const notification = makeNotification(['email'], {
+        email: { subject: 'Custom' },
+      } as Prisma.JsonValue);
+      const service = makeService();
+
+      await service.dispatch(notification, RECIPIENT, undefined, {
+        email: { secret: 'only-in-memory' },
+      });
+
+      expect(emailHandler.send).toHaveBeenCalledWith(
+        expect.anything(),
+        { subject: 'Custom', secret: 'only-in-memory' },
+        expect.anything(),
+        null,
+        [],
+      );
+    });
+
     it('passes the resolved UserChannelSetting to the handler', async () => {
       const setting = {
         id: 's-1',

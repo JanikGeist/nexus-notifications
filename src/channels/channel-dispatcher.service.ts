@@ -23,6 +23,8 @@ export class ChannelDispatcherService {
       contextKey: string | null;
       channelRateLimits: Record<string, number | null> | null;
     } = { contextKey: null, channelRateLimits: null },
+    /** Per-channel fields delivered but never stored (e.g. ntfy action buttons). */
+    transientOverrides?: Record<string, Record<string, unknown>>,
   ): Promise<void> {
     const channelNames = notification.channels.map((c) => c.channel);
 
@@ -78,7 +80,9 @@ export class ChannelDispatcherService {
         try {
           await handler.send(
             { title: notification.title, body: notification.body },
-            payload?.[nc.channel],
+            transientOverrides?.[nc.channel]
+              ? { ...payload?.[nc.channel], ...transientOverrides[nc.channel] }
+              : payload?.[nc.channel],
             recipient,
             setting,
             subscriptions,

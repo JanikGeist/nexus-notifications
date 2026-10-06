@@ -1,4 +1,4 @@
-import { NtfyChannelHandler } from '../../../src/channels/ntfy/ntfy.channel';
+import { NtfyChannelHandler, parseActions } from '../../../src/channels/ntfy/ntfy.channel';
 import type { ChannelHandler } from '../../../src/channels/channel.interface';
 import type { Prisma, UserChannelSetting } from '@prisma/client';
 
@@ -75,6 +75,69 @@ describe('NtfyChannelHandler', () => {
       expect(body['priority']).toBe(5);
       expect(body['tags']).toEqual(['droplet']);
       expect(body['click']).toBe('https://nexusofconstructs.de/plants');
+    });
+
+    it('publishes valid action buttons', async () => {
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+      const actions = [
+        {
+          action: 'http',
+          label: 'Approve',
+          url: 'https://nexusofconstructs.de/api/mcp/approval-actions/a/approve',
+          method: 'POST',
+          headers: { Authorization: 'Bearer t' },
+          clear: true,
+        },
+        {
+          action: 'view',
+          label: 'Show details',
+          url: 'https://nexusofconstructs.de/ai/approvals/a',
+        },
+      ];
+
+      await handler.send(message, { actions }, recipient, setting, []);
+
+      const [, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
+      const body = JSON.parse((options as RequestInit).body as string) as Record<string, unknown>;
+      expect(body['actions']).toEqual(actions);
+    });
+
+    it.each([
+      ['more than three', Array(4).fill({ action: 'view', label: 'x', url: 'https://a.test/' })],
+      ['a plain http url', [{ action: 'view', label: 'x', url: 'http://evil.test/' }]],
+      ['a broadcast action', [{ action: 'broadcast', label: 'x', url: 'https://a.test/' }]],
+      [
+        'a GET http action',
+        [{ action: 'http', label: 'x', url: 'https://a.test/', method: 'GET' }],
+      ],
+      [
+        'extra headers',
+        [
+          {
+            action: 'http',
+            label: 'x',
+            url: 'https://a.test/',
+            method: 'POST',
+            headers: { Authorization: 'Bearer t', Cookie: 'c' },
+          },
+        ],
+      ],
+    ])('drops all actions for %s', async (_label, actions) => {
+      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+
+      await handler.send(message, { actions }, recipient, setting, []);
+
+      const [, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
+      const body = JSON.parse((options as RequestInit).body as string) as Record<string, unknown>;
+      expect(body).not.toHaveProperty('actions');
+    });
+
+    it('allows http action urls on the dev stack (*.localhost)', () => {
+      expect(
+        parseActions([
+          { action: 'view', label: 'x', url: 'http://nexus.localhost/ai/approvals/a' },
+        ]),
+      ).toHaveLength(1);
     });
 
     it('omits priority/tags/click when no override is provided', async () => {
