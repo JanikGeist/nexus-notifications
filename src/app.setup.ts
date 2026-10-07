@@ -1,6 +1,9 @@
-import { type INestApplication, ValidationPipe } from '@nestjs/common';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
-import { ProblemDetailsFilter, problemValidationExceptionFactory } from '@janikgeist/nexus-http';
+import { type INestApplication, ValidationPipe } from "@nestjs/common";
+import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
+import {
+  ProblemDetailsFilter,
+  problemValidationExceptionFactory,
+} from "@janikgeist/nexus-http";
 
 /**
  * Everything main.ts sets up on the app besides listening, so the e2e tests
@@ -18,11 +21,15 @@ export function configureApp(app: INestApplication): void {
   );
 
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('nexus-notifications API')
-    .setDescription('Push notification service — Web Push (VAPID), subscription management')
-    .setVersion('1.0')
-    .addServer('/api/notifications')
+    .setTitle("nexus-notifications API")
+    .setDescription(
+      "Push notification service — Web Push (VAPID), subscription management",
+    )
+    .setVersion("1.0")
+    .addServer("/api/notifications")
     .build();
   const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('docs', app, document, { jsonDocumentUrl: 'openapi.json' });
+  SwaggerModule.setup("docs", app, document, {
+    jsonDocumentUrl: "openapi.json",
+  });
 }

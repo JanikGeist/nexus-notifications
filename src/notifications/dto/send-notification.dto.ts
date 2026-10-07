@@ -11,8 +11,8 @@ import {
   MaxLength,
   Min,
   ValidateNested,
-} from 'class-validator';
-import { Type } from 'class-transformer';
+} from "class-validator";
+import { Type } from "class-transformer";
 
 export class NotificationMessageDto {
   @IsString()
@@ -24,8 +24,8 @@ export class NotificationMessageDto {
 }
 
 export class SendNotificationDto {
-  @IsIn(['user', 'role', 'users'])
-  recipientType!: 'user' | 'role' | 'users';
+  @IsIn(["user", "role", "users"])
+  recipientType!: "user" | "role" | "users";
 
   @IsOptional()
   @IsUUID()
@@ -37,7 +37,7 @@ export class SendNotificationDto {
 
   @IsOptional()
   @IsArray()
-  @IsUUID('4', { each: true })
+  @IsUUID("4", { each: true })
   recipientUserIds?: string[];
 
   @IsArray()

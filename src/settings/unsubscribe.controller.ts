@@ -1,24 +1,32 @@
-import { Controller, ForbiddenException, Get, Query, Res } from '@nestjs/common';
-import type { Response } from 'express';
-import { EmailChannelHandler } from '../channels/email/email.channel';
-import { SettingsService } from './settings.service';
+import {
+  Controller,
+  ForbiddenException,
+  Get,
+  Query,
+  Res,
+} from "@nestjs/common";
+import type { Response } from "express";
+import { EmailChannelHandler } from "../channels/email/email.channel";
+import { SettingsService } from "./settings.service";
 
-@Controller('unsubscribe')
+@Controller("unsubscribe")
 export class UnsubscribeController {
   constructor(private readonly settings: SettingsService) {}
 
-  @Get('email')
+  @Get("email")
   async unsubscribeEmail(
-    @Query('userId') userId: string,
-    @Query('token') token: string,
+    @Query("userId") userId: string,
+    @Query("token") token: string,
     @Res() res: Response,
   ): Promise<void> {
-    if (!userId || !token) throw new ForbiddenException('Missing parameters');
+    if (!userId || !token) throw new ForbiddenException("Missing parameters");
 
     const expected = EmailChannelHandler.buildToken(userId);
-    if (token !== expected) throw new ForbiddenException('Invalid token');
+    if (token !== expected) throw new ForbiddenException("Invalid token");
 
-    await this.settings.upsertChannelSetting(userId, 'email', { enabled: false });
+    await this.settings.upsertChannelSetting(userId, "email", {
+      enabled: false,
+    });
 
     res.status(200).send(`
       <!DOCTYPE html><html><head><meta charset="UTF-8"/>

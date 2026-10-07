@@ -1,27 +1,30 @@
-import { Module } from '@nestjs/common';
-import { ScheduleModule } from '@nestjs/schedule';
-import { PrismaModule } from './prisma/prisma.module';
-import { PrismaService } from './prisma/prisma.service';
-import { AuthzModule } from '@janikgeist/nexus-authz';
-import { MessagingModule, prismaIdempotencyStore } from '@janikgeist/nexus-messaging';
-import { StreamModule } from './stream/stream.module';
-import { ChannelsModule } from './channels/channels.module';
-import { UserModule } from './user/user.module';
-import { NotificationsModule } from './notifications/notifications.module';
-import { AdminNotificationsModule } from './admin/admin-notifications.module';
-import { InternalNotificationsModule } from './internal/internal-notifications.module';
-import { SettingsModule } from './settings/settings.module';
-import { ExpiryModule } from './expiry/expiry.module';
-import { HealthController } from './health/health.controller';
-import { UserCleanupConsumer } from './users/user-cleanup.consumer';
+import { Module } from "@nestjs/common";
+import { ScheduleModule } from "@nestjs/schedule";
+import { PrismaModule } from "./prisma/prisma.module";
+import { PrismaService } from "./prisma/prisma.service";
+import { AuthzModule } from "@janikgeist/nexus-authz";
+import {
+  MessagingModule,
+  prismaIdempotencyStore,
+} from "@janikgeist/nexus-messaging";
+import { StreamModule } from "./stream/stream.module";
+import { ChannelsModule } from "./channels/channels.module";
+import { UserModule } from "./user/user.module";
+import { NotificationsModule } from "./notifications/notifications.module";
+import { AdminNotificationsModule } from "./admin/admin-notifications.module";
+import { InternalNotificationsModule } from "./internal/internal-notifications.module";
+import { SettingsModule } from "./settings/settings.module";
+import { ExpiryModule } from "./expiry/expiry.module";
+import { HealthController } from "./health/health.controller";
+import { UserCleanupConsumer } from "./users/user-cleanup.consumer";
 
 @Module({
   imports: [
     ScheduleModule.forRoot(),
     PrismaModule,
-    AuthzModule.forRoot({ serviceName: 'nexus-notifications' }),
+    AuthzModule.forRoot({ serviceName: "nexus-notifications" }),
     MessagingModule.forRoot({
-      serviceName: 'notifications',
+      serviceName: "notifications",
       idempotency: {
         inject: [PrismaService],
         useFactory: (prisma: PrismaService) =>

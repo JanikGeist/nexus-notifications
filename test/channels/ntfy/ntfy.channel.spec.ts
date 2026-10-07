@@ -1,12 +1,25 @@
-import { NtfyChannelHandler, parseActions } from '../../../src/channels/ntfy/ntfy.channel';
-import type { ChannelHandler } from '../../../src/channels/channel.interface';
-import type { Prisma, UserChannelSetting } from '@prisma/client';
+import {
+  NtfyChannelHandler,
+  parseActions,
+} from "../../../src/channels/ntfy/ntfy.channel";
+import type { ChannelHandler } from "../../../src/channels/channel.interface";
+import type { Prisma, UserChannelSetting } from "@prisma/client";
 
-function makeSetting(enabled: boolean, config: Prisma.JsonValue | null = null): UserChannelSetting {
-  return { id: 's-1', userId: 'u-1', channel: 'ntfy', enabled, config, updatedAt: new Date() };
+function makeSetting(
+  enabled: boolean,
+  config: Prisma.JsonValue | null = null,
+): UserChannelSetting {
+  return {
+    id: "s-1",
+    userId: "u-1",
+    channel: "ntfy",
+    enabled,
+    config,
+    updatedAt: new Date(),
+  };
 }
 
-describe('NtfyChannelHandler', () => {
+describe("NtfyChannelHandler", () => {
   let handler: ChannelHandler;
 
   beforeEach(() => {
@@ -14,162 +27,209 @@ describe('NtfyChannelHandler', () => {
     jest.restoreAllMocks();
   });
 
-  describe('canSend', () => {
-    it('returns false when setting is null', () => {
+  describe("canSend", () => {
+    it("returns false when setting is null", () => {
       expect(handler.canSend(null, [])).toBe(false);
     });
 
-    it('returns false when setting.enabled is false', () => {
-      expect(handler.canSend(makeSetting(false, { topic: 'nexus_alice' }), [])).toBe(false);
+    it("returns false when setting.enabled is false", () => {
+      expect(
+        handler.canSend(makeSetting(false, { topic: "nexus_alice" }), []),
+      ).toBe(false);
     });
 
-    it('returns false when enabled but topic is absent from config', () => {
+    it("returns false when enabled but topic is absent from config", () => {
       expect(handler.canSend(makeSetting(true, {}), [])).toBe(false);
     });
 
-    it('returns false when enabled but config is null', () => {
+    it("returns false when enabled but config is null", () => {
       expect(handler.canSend(makeSetting(true, null), [])).toBe(false);
     });
 
-    it('returns true when enabled and topic is set', () => {
-      expect(handler.canSend(makeSetting(true, { topic: 'nexus_alice' }), [])).toBe(true);
+    it("returns true when enabled and topic is set", () => {
+      expect(
+        handler.canSend(makeSetting(true, { topic: "nexus_alice" }), []),
+      ).toBe(true);
     });
   });
 
-  describe('send', () => {
-    const setting = makeSetting(true, { topic: 'nexus_alice' });
-    const message = { title: 'Alert', body: 'Something happened' };
-    const recipient = { userId: 'u-1', email: 'u@example.com', username: 'alice' };
+  describe("send", () => {
+    const setting = makeSetting(true, { topic: "nexus_alice" });
+    const message = { title: "Alert", body: "Something happened" };
+    const recipient = {
+      userId: "u-1",
+      email: "u@example.com",
+      username: "alice",
+    };
 
-    it('POSTs JSON to the ntfy base URL with topic, title and message', async () => {
-      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+    it("POSTs JSON to the ntfy base URL with topic, title and message", async () => {
+      const fetchSpy = jest
+        .spyOn(global, "fetch")
+        .mockResolvedValue({ ok: true } as Response);
 
       await handler.send(message, undefined, recipient, setting, []);
 
-      const [url, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
-      expect(url).toBe('http://ntfy');
+      const [url, options] = fetchSpy.mock.calls[0]! as Parameters<
+        typeof fetch
+      >;
+      expect(url).toBe("http://ntfy");
       const init = options as RequestInit;
-      expect(init.method).toBe('POST');
-      expect((init.headers as Record<string, string>)['Content-Type']).toBe('application/json');
+      expect(init.method).toBe("POST");
+      expect((init.headers as Record<string, string>)["Content-Type"]).toBe(
+        "application/json",
+      );
       const body = JSON.parse(init.body as string) as Record<string, unknown>;
       expect(body).toMatchObject({
-        topic: 'nexus_alice',
-        title: 'Alert',
-        message: 'Something happened',
+        topic: "nexus_alice",
+        title: "Alert",
+        message: "Something happened",
       });
     });
 
-    it('maps override priority, tags and click into the JSON body', async () => {
-      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+    it("maps override priority, tags and click into the JSON body", async () => {
+      const fetchSpy = jest
+        .spyOn(global, "fetch")
+        .mockResolvedValue({ ok: true } as Response);
 
       await handler.send(
         message,
-        { priority: 5, tags: ['droplet'], click: 'https://nexusofconstructs.de/plants' },
+        {
+          priority: 5,
+          tags: ["droplet"],
+          click: "https://nexusofconstructs.de/plants",
+        },
         recipient,
         setting,
         [],
       );
 
       const [, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
-      const body = JSON.parse((options as RequestInit).body as string) as Record<string, unknown>;
-      expect(body['priority']).toBe(5);
-      expect(body['tags']).toEqual(['droplet']);
-      expect(body['click']).toBe('https://nexusofconstructs.de/plants');
+      const body = JSON.parse(
+        (options as RequestInit).body as string,
+      ) as Record<string, unknown>;
+      expect(body["priority"]).toBe(5);
+      expect(body["tags"]).toEqual(["droplet"]);
+      expect(body["click"]).toBe("https://nexusofconstructs.de/plants");
     });
 
-    it('publishes valid action buttons', async () => {
-      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+    it("publishes valid action buttons", async () => {
+      const fetchSpy = jest
+        .spyOn(global, "fetch")
+        .mockResolvedValue({ ok: true } as Response);
       const actions = [
         {
-          action: 'http',
-          label: 'Approve',
-          url: 'https://nexusofconstructs.de/api/mcp/approval-actions/a/approve',
-          method: 'POST',
-          headers: { Authorization: 'Bearer t' },
+          action: "http",
+          label: "Approve",
+          url: "https://nexusofconstructs.de/api/mcp/approval-actions/a/approve",
+          method: "POST",
+          headers: { Authorization: "Bearer t" },
           clear: true,
         },
         {
-          action: 'view',
-          label: 'Show details',
-          url: 'https://nexusofconstructs.de/ai/approvals/a',
+          action: "view",
+          label: "Show details",
+          url: "https://nexusofconstructs.de/ai/approvals/a",
         },
       ];
 
       await handler.send(message, { actions }, recipient, setting, []);
 
       const [, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
-      const body = JSON.parse((options as RequestInit).body as string) as Record<string, unknown>;
-      expect(body['actions']).toEqual(actions);
+      const body = JSON.parse(
+        (options as RequestInit).body as string,
+      ) as Record<string, unknown>;
+      expect(body["actions"]).toEqual(actions);
     });
 
     it.each([
-      ['more than three', Array(4).fill({ action: 'view', label: 'x', url: 'https://a.test/' })],
-      ['a plain http url', [{ action: 'view', label: 'x', url: 'http://evil.test/' }]],
-      ['a broadcast action', [{ action: 'broadcast', label: 'x', url: 'https://a.test/' }]],
       [
-        'a GET http action',
-        [{ action: 'http', label: 'x', url: 'https://a.test/', method: 'GET' }],
+        "more than three",
+        Array(4).fill({ action: "view", label: "x", url: "https://a.test/" }),
       ],
       [
-        'extra headers',
+        "a plain http url",
+        [{ action: "view", label: "x", url: "http://evil.test/" }],
+      ],
+      [
+        "a broadcast action",
+        [{ action: "broadcast", label: "x", url: "https://a.test/" }],
+      ],
+      [
+        "a GET http action",
+        [{ action: "http", label: "x", url: "https://a.test/", method: "GET" }],
+      ],
+      [
+        "extra headers",
         [
           {
-            action: 'http',
-            label: 'x',
-            url: 'https://a.test/',
-            method: 'POST',
-            headers: { Authorization: 'Bearer t', Cookie: 'c' },
+            action: "http",
+            label: "x",
+            url: "https://a.test/",
+            method: "POST",
+            headers: { Authorization: "Bearer t", Cookie: "c" },
           },
         ],
       ],
-    ])('drops all actions for %s', async (_label, actions) => {
-      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+    ])("drops all actions for %s", async (_label, actions) => {
+      const fetchSpy = jest
+        .spyOn(global, "fetch")
+        .mockResolvedValue({ ok: true } as Response);
 
       await handler.send(message, { actions }, recipient, setting, []);
 
       const [, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
-      const body = JSON.parse((options as RequestInit).body as string) as Record<string, unknown>;
-      expect(body).not.toHaveProperty('actions');
+      const body = JSON.parse(
+        (options as RequestInit).body as string,
+      ) as Record<string, unknown>;
+      expect(body).not.toHaveProperty("actions");
     });
 
-    it('allows http action urls on the dev stack (*.localhost)', () => {
+    it("allows http action urls on the dev stack (*.localhost)", () => {
       expect(
         parseActions([
-          { action: 'view', label: 'x', url: 'http://nexus.localhost/ai/approvals/a' },
+          {
+            action: "view",
+            label: "x",
+            url: "http://nexus.localhost/ai/approvals/a",
+          },
         ]),
       ).toHaveLength(1);
     });
 
-    it('omits priority/tags/click when no override is provided', async () => {
-      const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue({ ok: true } as Response);
+    it("omits priority/tags/click when no override is provided", async () => {
+      const fetchSpy = jest
+        .spyOn(global, "fetch")
+        .mockResolvedValue({ ok: true } as Response);
 
       await handler.send(message, undefined, recipient, setting, []);
 
       const [, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
-      const body = JSON.parse((options as RequestInit).body as string) as Record<string, unknown>;
-      expect(body).not.toHaveProperty('priority');
-      expect(body).not.toHaveProperty('tags');
-      expect(body).not.toHaveProperty('click');
+      const body = JSON.parse(
+        (options as RequestInit).body as string,
+      ) as Record<string, unknown>;
+      expect(body).not.toHaveProperty("priority");
+      expect(body).not.toHaveProperty("tags");
+      expect(body).not.toHaveProperty("click");
     });
 
-    it('throws when ntfy returns a non-OK response', async () => {
-      jest.spyOn(global, 'fetch').mockResolvedValue({
+    it("throws when ntfy returns a non-OK response", async () => {
+      jest.spyOn(global, "fetch").mockResolvedValue({
         ok: false,
         status: 403,
-        text: () => Promise.resolve('Forbidden'),
+        text: () => Promise.resolve("Forbidden"),
       } as Response);
 
-      await expect(handler.send(message, undefined, recipient, setting, [])).rejects.toThrow(
-        'ntfy delivery failed: 403',
-      );
+      await expect(
+        handler.send(message, undefined, recipient, setting, []),
+      ).rejects.toThrow("ntfy delivery failed: 403");
     });
 
-    it('throws when setting has no topic', async () => {
+    it("throws when setting has no topic", async () => {
       const noTopicSetting = makeSetting(true, {});
 
-      await expect(handler.send(message, undefined, recipient, noTopicSetting, [])).rejects.toThrow(
-        'No ntfy topic configured for user',
-      );
+      await expect(
+        handler.send(message, undefined, recipient, noTopicSetting, []),
+      ).rejects.toThrow("No ntfy topic configured for user");
     });
   });
 });

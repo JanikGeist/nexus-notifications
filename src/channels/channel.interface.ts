@@ -1,4 +1,4 @@
-import type { UserChannelSetting, WebPushSubscription } from '@prisma/client';
+import type { UserChannelSetting, WebPushSubscription } from "@prisma/client";
 
 export interface RecipientContext {
   userId: string;
@@ -15,7 +15,10 @@ export interface ChannelHandler {
   readonly channel: string;
   readonly label: string;
 
-  canSend(setting: UserChannelSetting | null, subscriptions: WebPushSubscription[]): boolean;
+  canSend(
+    setting: UserChannelSetting | null,
+    subscriptions: WebPushSubscription[],
+  ): boolean;
 
   send(
     message: ChannelMessage,
@@ -26,4 +29,4 @@ export interface ChannelHandler {
   ): Promise<void>;
 }
 
-export const CHANNEL_HANDLERS = Symbol('CHANNEL_HANDLERS');
+export const CHANNEL_HANDLERS = Symbol("CHANNEL_HANDLERS");

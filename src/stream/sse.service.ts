@@ -1,7 +1,7 @@
-import { Injectable } from '@nestjs/common';
-import type { Notification } from '@prisma/client';
-import { Observable, Subject } from 'rxjs';
-import { filter, map } from 'rxjs/operators';
+import { Injectable } from "@nestjs/common";
+import type { Notification } from "@prisma/client";
+import { Observable, Subject } from "rxjs";
+import { filter, map } from "rxjs/operators";
 
 interface SseEvent {
   userId: string;

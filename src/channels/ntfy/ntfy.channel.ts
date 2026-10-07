@@ -1,11 +1,15 @@
-import { Injectable, Logger } from '@nestjs/common';
-import type { UserChannelSetting } from '@prisma/client';
-import type { ChannelHandler, ChannelMessage, RecipientContext } from '../channel.interface';
+import { Injectable, Logger } from "@nestjs/common";
+import type { UserChannelSetting } from "@prisma/client";
+import type {
+  ChannelHandler,
+  ChannelMessage,
+  RecipientContext,
+} from "../channel.interface";
 
 // Self-hosted ntfy server (Docker DNS name by default) + service publish token.
 // See nexus-infra/docs/runbook-ntfy.md for how the token is provisioned.
-const NTFY_BASE_URL = process.env['NTFY_BASE_URL'] ?? 'http://ntfy';
-const NTFY_TOKEN = process.env['NTFY_TOKEN'] ?? '';
+const NTFY_BASE_URL = process.env["NTFY_BASE_URL"] ?? "http://ntfy";
+const NTFY_TOKEN = process.env["NTFY_TOKEN"] ?? "";
 
 interface NtfyConfig {
   topic?: string;
@@ -22,12 +26,12 @@ interface NtfyOverride {
 
 /** One ntfy action button as published. https://docs.ntfy.sh/publish/#action-buttons */
 export type NtfyAction =
-  | { action: 'view'; label: string; url: string; clear?: boolean }
+  | { action: "view"; label: string; url: string; clear?: boolean }
   | {
-      action: 'http';
+      action: "http";
       label: string;
       url: string;
-      method: 'POST';
+      method: "POST";
       headers?: { Authorization: string };
       clear?: boolean;
     };
@@ -36,13 +40,13 @@ const MAX_ACTIONS = 3;
 
 /** https, or http on a `*.localhost` host (the dev stack). */
 function isActionUrl(value: unknown): value is string {
-  if (typeof value !== 'string' || value.length > 2000) return false;
+  if (typeof value !== "string" || value.length > 2000) return false;
   try {
     const url = new URL(value);
     return (
-      url.protocol === 'https:' ||
-      (url.protocol === 'http:' &&
-        (url.hostname === 'localhost' || url.hostname.endsWith('.localhost')))
+      url.protocol === "https:" ||
+      (url.protocol === "http:" &&
+        (url.hostname === "localhost" || url.hostname.endsWith(".localhost")))
     );
   } catch {
     return false;
@@ -60,22 +64,28 @@ export function parseActions(value: unknown): NtfyAction[] {
   if (!Array.isArray(value) || value.length > MAX_ACTIONS) return [];
   const actions: NtfyAction[] = [];
   for (const raw of value as Record<string, unknown>[]) {
-    if (!raw || typeof raw !== 'object') return [];
+    if (!raw || typeof raw !== "object") return [];
     const { action, label, url, clear } = raw;
-    if (typeof label !== 'string' || !label.trim() || label.length > 40) return [];
+    if (typeof label !== "string" || !label.trim() || label.length > 40)
+      return [];
     if (!isActionUrl(url)) return [];
-    if (clear !== undefined && typeof clear !== 'boolean') return [];
-    if (action === 'view') {
-      actions.push({ action, label, url, ...(clear !== undefined ? { clear } : {}) });
+    if (clear !== undefined && typeof clear !== "boolean") return [];
+    if (action === "view") {
+      actions.push({
+        action,
+        label,
+        url,
+        ...(clear !== undefined ? { clear } : {}),
+      });
       continue;
     }
-    if (action !== 'http' || raw['method'] !== 'POST') return [];
-    const headers = raw['headers'] as Record<string, unknown> | undefined;
+    if (action !== "http" || raw["method"] !== "POST") return [];
+    const headers = raw["headers"] as Record<string, unknown> | undefined;
     if (
       headers !== undefined &&
-      (typeof headers !== 'object' ||
-        Object.keys(headers).some((k) => k !== 'Authorization') ||
-        typeof headers['Authorization'] !== 'string')
+      (typeof headers !== "object" ||
+        Object.keys(headers).some((k) => k !== "Authorization") ||
+        typeof headers["Authorization"] !== "string")
     ) {
       return [];
     }
@@ -83,8 +93,10 @@ export function parseActions(value: unknown): NtfyAction[] {
       action,
       label,
       url,
-      method: 'POST',
-      ...(headers ? { headers: { Authorization: headers['Authorization'] as string } } : {}),
+      method: "POST",
+      ...(headers
+        ? { headers: { Authorization: headers["Authorization"] as string } }
+        : {}),
       ...(clear !== undefined ? { clear } : {}),
     });
   }
@@ -93,8 +105,8 @@ export function parseActions(value: unknown): NtfyAction[] {
 
 @Injectable()
 export class NtfyChannelHandler implements ChannelHandler {
-  readonly channel = 'ntfy';
-  readonly label = 'Phone push (ntfy)';
+  readonly channel = "ntfy";
+  readonly label = "Phone push (ntfy)";
 
   private readonly logger = new Logger(NtfyChannelHandler.name);
 
@@ -112,7 +124,7 @@ export class NtfyChannelHandler implements ChannelHandler {
   ): Promise<void> {
     const config = setting?.config as NtfyConfig | null;
     const topic = config?.topic;
-    if (!topic) throw new Error('No ntfy topic configured for user');
+    if (!topic) throw new Error("No ntfy topic configured for user");
 
     const ntfyOverride = override as NtfyOverride | undefined;
 
@@ -124,20 +136,22 @@ export class NtfyChannelHandler implements ChannelHandler {
       title: message.title,
       message: message.body,
     };
-    if (ntfyOverride?.priority) body['priority'] = ntfyOverride.priority;
-    if (ntfyOverride?.tags?.length) body['tags'] = ntfyOverride.tags;
-    if (ntfyOverride?.click) body['click'] = ntfyOverride.click;
+    if (ntfyOverride?.priority) body["priority"] = ntfyOverride.priority;
+    if (ntfyOverride?.tags?.length) body["tags"] = ntfyOverride.tags;
+    if (ntfyOverride?.click) body["click"] = ntfyOverride.click;
     const actions = parseActions(ntfyOverride?.actions);
     if (ntfyOverride?.actions !== undefined && actions.length === 0) {
-      this.logger.warn('ntfy actions dropped: invalid');
+      this.logger.warn("ntfy actions dropped: invalid");
     }
-    if (actions.length > 0) body['actions'] = actions;
+    if (actions.length > 0) body["actions"] = actions;
 
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (NTFY_TOKEN) headers['Authorization'] = `Bearer ${NTFY_TOKEN}`;
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+    };
+    if (NTFY_TOKEN) headers["Authorization"] = `Bearer ${NTFY_TOKEN}`;
 
     const res = await fetch(NTFY_BASE_URL, {
-      method: 'POST',
+      method: "POST",
       headers,
       body: JSON.stringify(body),
     });
