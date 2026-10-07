@@ -1,6 +1,6 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { Cron, CronExpression } from '@nestjs/schedule';
-import { PrismaService } from '../prisma/prisma.service';
+import { Injectable, Logger } from "@nestjs/common";
+import { Cron, CronExpression } from "@nestjs/schedule";
+import { PrismaService } from "../prisma/prisma.service";
 
 @Injectable()
 export class ExpiryService {
@@ -14,7 +14,10 @@ export class ExpiryService {
 
     const result = await this.prisma.notification.deleteMany({
       where: {
-        OR: [{ expiresAt: { lte: new Date() } }, { deletedAt: { lte: sevenDaysAgo } }],
+        OR: [
+          { expiresAt: { lte: new Date() } },
+          { deletedAt: { lte: sevenDaysAgo } },
+        ],
       },
     });
 

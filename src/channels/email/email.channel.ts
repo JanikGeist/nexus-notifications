@@ -1,15 +1,23 @@
-import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
-import * as crypto from 'crypto';
-import * as fs from 'fs';
-import * as path from 'path';
-import { DelegationTokenService } from '@janikgeist/nexus-authz';
-import * as Handlebars from 'handlebars';
-import type { UserChannelSetting } from '@prisma/client';
-import type { ChannelHandler, ChannelMessage, RecipientContext } from '../channel.interface';
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+} from "@nestjs/common";
+import * as crypto from "crypto";
+import * as fs from "fs";
+import * as path from "path";
+import { DelegationTokenService } from "@janikgeist/nexus-authz";
+import * as Handlebars from "handlebars";
+import type { UserChannelSetting } from "@prisma/client";
+import type {
+  ChannelHandler,
+  ChannelMessage,
+  RecipientContext,
+} from "../channel.interface";
 
-const FILES_URL = process.env['FILES_URL'] ?? 'http://nexus-files:3000';
+const FILES_URL = process.env["FILES_URL"] ?? "http://nexus-files:3000";
 
-const INLINE_CID = 'plant-photo';
+const INLINE_CID = "plant-photo";
 
 interface EmailOverride {
   subject?: string;
@@ -19,26 +27,27 @@ interface EmailOverride {
 
 @Injectable()
 export class EmailChannelHandler implements ChannelHandler {
-  readonly channel = 'email';
-  readonly label = 'Email';
+  readonly channel = "email";
+  readonly label = "Email";
 
   private readonly logger = new Logger(EmailChannelHandler.name);
   private readonly template: HandlebarsTemplateDelegate;
 
   constructor(private readonly tokens: DelegationTokenService) {
-    const tplPath = path.join(__dirname, 'templates', 'notification.hbs');
-    const source = fs.readFileSync(tplPath, 'utf8');
+    const tplPath = path.join(__dirname, "templates", "notification.hbs");
+    const source = fs.readFileSync(tplPath, "utf8");
     this.template = Handlebars.compile(source);
   }
 
   static buildToken(userId: string): string {
-    const secret = process.env['UNSUBSCRIBE_SECRET'];
-    if (!secret) throw new Error('UNSUBSCRIBE_SECRET is not configured');
-    return crypto.createHmac('sha256', secret).update(userId).digest('hex');
+    const secret = process.env["UNSUBSCRIBE_SECRET"];
+    if (!secret) throw new Error("UNSUBSCRIBE_SECRET is not configured");
+    return crypto.createHmac("sha256", secret).update(userId).digest("hex");
   }
 
   private buildUnsubscribeUrl(userId: string): string {
-    const base = process.env['PUBLIC_BASE_URL'] ?? 'https://nexusofconstructs.de';
+    const base =
+      process.env["PUBLIC_BASE_URL"] ?? "https://nexusofconstructs.de";
     const token = EmailChannelHandler.buildToken(userId);
     return `${base}/api/notifications/unsubscribe/email?userId=${encodeURIComponent(userId)}&token=${token}`;
   }
@@ -66,18 +75,18 @@ export class EmailChannelHandler implements ChannelHandler {
         unsubscribeUrl: safe(unsubscribeUrl),
       });
 
-    const apiKey = process.env['MAILGUN_API_KEY'];
-    const domain = process.env['MAILGUN_DOMAIN'];
-    const from = process.env['MAILGUN_FROM'] ?? `Nexus <noreply@${domain}>`;
-    const region = process.env['MAILGUN_REGION'] ?? 'us';
+    const apiKey = process.env["MAILGUN_API_KEY"];
+    const domain = process.env["MAILGUN_DOMAIN"];
+    const from = process.env["MAILGUN_FROM"] ?? `Nexus <noreply@${domain}>`;
+    const region = process.env["MAILGUN_REGION"] ?? "us";
 
     if (!apiKey || !domain) {
-      throw new InternalServerErrorException('Mailgun is not configured');
+      throw new InternalServerErrorException("Mailgun is not configured");
     }
 
-    const apiBase = region === 'eu' ? 'api.eu.mailgun.net' : 'api.mailgun.net';
+    const apiBase = region === "eu" ? "api.eu.mailgun.net" : "api.mailgun.net";
     const apiUrl = `https://${apiBase}/v3/${domain}/messages`;
-    const auth = `Basic ${Buffer.from(`api:${apiKey}`).toString('base64')}`;
+    const auth = `Basic ${Buffer.from(`api:${apiKey}`).toString("base64")}`;
 
     if (emailOverride?.photoFileId) {
       await this.sendWithInlinePhoto(
@@ -91,7 +100,15 @@ export class EmailChannelHandler implements ChannelHandler {
         emailOverride.photoFileId,
       );
     } else {
-      await this.sendPlain(apiUrl, auth, from, recipient.email, subject, htmlBody, message.body);
+      await this.sendPlain(
+        apiUrl,
+        auth,
+        from,
+        recipient.email,
+        subject,
+        htmlBody,
+        message.body,
+      );
     }
   }
 
@@ -106,8 +123,11 @@ export class EmailChannelHandler implements ChannelHandler {
   ): Promise<void> {
     const body = new URLSearchParams({ from, to, subject, html, text });
     const res = await fetch(apiUrl, {
-      method: 'POST',
-      headers: { Authorization: auth, 'Content-Type': 'application/x-www-form-urlencoded' },
+      method: "POST",
+      headers: {
+        Authorization: auth,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
       body: body.toString(),
     });
     if (!res.ok) {
@@ -130,15 +150,15 @@ export class EmailChannelHandler implements ChannelHandler {
     const { bytes, contentType } = await this.fetchFileBytes(photoFileId);
 
     const form = new FormData();
-    form.append('from', from);
-    form.append('to', to);
-    form.append('subject', subject);
-    form.append('html', html);
-    form.append('text', text);
-    form.append('inline', new Blob([bytes], { type: contentType }), INLINE_CID);
+    form.append("from", from);
+    form.append("to", to);
+    form.append("subject", subject);
+    form.append("html", html);
+    form.append("text", text);
+    form.append("inline", new Blob([bytes], { type: contentType }), INLINE_CID);
 
     const res = await fetch(apiUrl, {
-      method: 'POST',
+      method: "POST",
       headers: { Authorization: auth },
       body: form,
     });
@@ -158,12 +178,16 @@ export class EmailChannelHandler implements ChannelHandler {
       headers: { Authorization: `Bearer ${token}` },
     });
 
-    if (!res.ok) throw new Error(`Failed to fetch file ${fileId}: ${res.status}`);
+    if (!res.ok)
+      throw new Error(`Failed to fetch file ${fileId}: ${res.status}`);
 
-    const contentType = res.headers.get('content-type') ?? 'application/octet-stream';
-    const disposition = res.headers.get('content-disposition') ?? '';
+    const contentType =
+      res.headers.get("content-type") ?? "application/octet-stream";
+    const disposition = res.headers.get("content-disposition") ?? "";
     const filenameMatch = disposition.match(/filename="([^"]+)"/);
-    const filename = filenameMatch?.[1] ? decodeURIComponent(filenameMatch[1]) : INLINE_CID;
+    const filename = filenameMatch?.[1]
+      ? decodeURIComponent(filenameMatch[1])
+      : INLINE_CID;
 
     const bytes = await res.arrayBuffer();
     return { bytes, contentType, filename };

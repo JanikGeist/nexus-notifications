@@ -10,10 +10,14 @@ import {
   Post,
   Query,
   UseGuards,
-} from '@nestjs/common';
-import { CurrentIdentity, ForwardedIdentityGuard, type Identity } from '@janikgeist/nexus-authz';
-import { NotificationsService } from './notifications.service';
-import { ListNotificationsDto } from './dto/list-notifications.dto';
+} from "@nestjs/common";
+import {
+  CurrentIdentity,
+  ForwardedIdentityGuard,
+  type Identity,
+} from "@janikgeist/nexus-authz";
+import { NotificationsService } from "./notifications.service";
+import { ListNotificationsDto } from "./dto/list-notifications.dto";
 
 @Controller()
 @UseGuards(ForwardedIdentityGuard)
@@ -21,47 +25,65 @@ export class NotificationsController {
   constructor(private readonly notifications: NotificationsService) {}
 
   @Get()
-  async list(@CurrentIdentity() identity: Identity, @Query() dto: ListNotificationsDto) {
+  async list(
+    @CurrentIdentity() identity: Identity,
+    @Query() dto: ListNotificationsDto,
+  ) {
     return this.notifications.listForUser(identity.userId, dto);
   }
 
-  @Patch(':id/read')
-  async markRead(@Param('id') id: string, @CurrentIdentity() identity: Identity) {
+  @Patch(":id/read")
+  async markRead(
+    @Param("id") id: string,
+    @CurrentIdentity() identity: Identity,
+  ) {
     return this.notifications.markRead(id, identity.userId);
   }
 
-  @Patch(':id/unread')
-  async markUnread(@Param('id') id: string, @CurrentIdentity() identity: Identity) {
+  @Patch(":id/unread")
+  async markUnread(
+    @Param("id") id: string,
+    @CurrentIdentity() identity: Identity,
+  ) {
     return this.notifications.markUnread(id, identity.userId);
   }
 
-  @Post('read-all')
+  @Post("read-all")
   @HttpCode(HttpStatus.NO_CONTENT)
   async markAllRead(@CurrentIdentity() identity: Identity) {
     await this.notifications.markAllRead(identity.userId);
   }
 
-  @Post('bulk-read')
+  @Post("bulk-read")
   @HttpCode(HttpStatus.NO_CONTENT)
-  async bulkMarkRead(@Body() body: { ids: string[] }, @CurrentIdentity() identity: Identity) {
+  async bulkMarkRead(
+    @Body() body: { ids: string[] },
+    @CurrentIdentity() identity: Identity,
+  ) {
     await this.notifications.bulkMarkRead(body.ids, identity.userId);
   }
 
-  @Post('bulk-unread')
+  @Post("bulk-unread")
   @HttpCode(HttpStatus.NO_CONTENT)
-  async bulkMarkUnread(@Body() body: { ids: string[] }, @CurrentIdentity() identity: Identity) {
+  async bulkMarkUnread(
+    @Body() body: { ids: string[] },
+    @CurrentIdentity() identity: Identity,
+  ) {
     await this.notifications.bulkMarkUnread(body.ids, identity.userId);
   }
 
-  @Post('bulk-delete')
+  @Post("bulk-delete")
   @HttpCode(HttpStatus.NO_CONTENT)
-  async bulkDelete(@Body() body: { ids: string[] }, @CurrentIdentity() identity: Identity) {
+  async bulkDelete(
+    @Body() body: { ids: string[] },
+    @CurrentIdentity() identity: Identity,
+  ) {
     await this.notifications.bulkDelete(body.ids, identity.userId);
   }
 
-  @Delete(':id')
+  @Delete(":id")
   @HttpCode(HttpStatus.NO_CONTENT)
-  async remove(@Param('id') id: string, @CurrentIdentity() identity: Identity) {
+  async remove(@Param("id") id: string, @CurrentIdentity() identity: Identity) {
     await this.notifications.softDelete(id, identity.userId);
   }
 }

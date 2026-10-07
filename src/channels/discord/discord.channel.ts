@@ -1,9 +1,13 @@
-import { Injectable, Logger } from '@nestjs/common';
-import { DelegationTokenService } from '@janikgeist/nexus-authz';
-import type { UserChannelSetting } from '@prisma/client';
-import type { ChannelHandler, ChannelMessage, RecipientContext } from '../channel.interface';
+import { Injectable, Logger } from "@nestjs/common";
+import { DelegationTokenService } from "@janikgeist/nexus-authz";
+import type { UserChannelSetting } from "@prisma/client";
+import type {
+  ChannelHandler,
+  ChannelMessage,
+  RecipientContext,
+} from "../channel.interface";
 
-const FILES_URL = process.env['FILES_URL'] ?? 'http://nexus-files:3000';
+const FILES_URL = process.env["FILES_URL"] ?? "http://nexus-files:3000";
 
 interface DiscordConfig {
   webhookUrl?: string;
@@ -17,8 +21,8 @@ interface DiscordOverride {
 
 @Injectable()
 export class DiscordChannelHandler implements ChannelHandler {
-  readonly channel = 'discord';
-  readonly label = 'Discord';
+  readonly channel = "discord";
+  readonly label = "Discord";
 
   private readonly logger = new Logger(DiscordChannelHandler.name);
 
@@ -38,13 +42,19 @@ export class DiscordChannelHandler implements ChannelHandler {
   ): Promise<void> {
     const config = setting?.config as DiscordConfig | null;
     const webhookUrl = config?.webhookUrl;
-    if (!webhookUrl) throw new Error('No Discord webhook URL configured for user');
+    if (!webhookUrl)
+      throw new Error("No Discord webhook URL configured for user");
 
     const discordOverride = override as DiscordOverride | undefined;
     const photoFileId = discordOverride?.photoFileId;
 
     if (photoFileId) {
-      await this.sendWithAttachment(webhookUrl, message, discordOverride, photoFileId);
+      await this.sendWithAttachment(
+        webhookUrl,
+        message,
+        discordOverride,
+        photoFileId,
+      );
     } else {
       await this.sendJson(webhookUrl, message, discordOverride);
     }
@@ -56,14 +66,14 @@ export class DiscordChannelHandler implements ChannelHandler {
     override: DiscordOverride | undefined,
   ): Promise<void> {
     const body: Record<string, unknown> = {
-      username: 'Nexus',
+      username: "Nexus",
       content: override?.content ?? `**${message.title}**\n${message.body}`,
     };
-    if (override?.embeds?.length) body['embeds'] = override.embeds;
+    if (override?.embeds?.length) body["embeds"] = override.embeds;
 
     const res = await fetch(webhookUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
     });
 
@@ -80,10 +90,14 @@ export class DiscordChannelHandler implements ChannelHandler {
     override: DiscordOverride | undefined,
     photoFileId: string,
   ): Promise<void> {
-    const { bytes, contentType, filename } = await this.fetchFileBytes(photoFileId);
+    const { bytes, contentType, filename } =
+      await this.fetchFileBytes(photoFileId);
 
     const embeds: Record<string, unknown>[] = override?.embeds
-      ? override.embeds.map((e) => ({ ...e, image: { url: `attachment://${filename}` } }))
+      ? override.embeds.map((e) => ({
+          ...e,
+          image: { url: `attachment://${filename}` },
+        }))
       : [
           {
             title: message.title,
@@ -92,13 +106,13 @@ export class DiscordChannelHandler implements ChannelHandler {
           },
         ];
 
-    const payloadJson = JSON.stringify({ username: 'Nexus', embeds });
+    const payloadJson = JSON.stringify({ username: "Nexus", embeds });
 
     const form = new FormData();
-    form.append('payload_json', payloadJson);
-    form.append('files[0]', new Blob([bytes], { type: contentType }), filename);
+    form.append("payload_json", payloadJson);
+    form.append("files[0]", new Blob([bytes], { type: contentType }), filename);
 
-    const res = await fetch(webhookUrl, { method: 'POST', body: form });
+    const res = await fetch(webhookUrl, { method: "POST", body: form });
 
     if (!res.ok) {
       const text = await res.text();
@@ -116,12 +130,16 @@ export class DiscordChannelHandler implements ChannelHandler {
       headers: { Authorization: `Bearer ${token}` },
     });
 
-    if (!res.ok) throw new Error(`Failed to fetch file ${fileId}: ${res.status}`);
+    if (!res.ok)
+      throw new Error(`Failed to fetch file ${fileId}: ${res.status}`);
 
-    const contentType = res.headers.get('content-type') ?? 'application/octet-stream';
-    const disposition = res.headers.get('content-disposition') ?? '';
+    const contentType =
+      res.headers.get("content-type") ?? "application/octet-stream";
+    const disposition = res.headers.get("content-disposition") ?? "";
     const filenameMatch = disposition.match(/filename="([^"]+)"/);
-    const filename = filenameMatch?.[1] ? decodeURIComponent(filenameMatch[1]) : 'photo';
+    const filename = filenameMatch?.[1]
+      ? decodeURIComponent(filenameMatch[1])
+      : "photo";
 
     const bytes = await res.arrayBuffer();
     return { bytes, contentType, filename };

@@ -1,15 +1,20 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
+import { BadRequestException, Injectable } from "@nestjs/common";
+import type { Prisma } from "@prisma/client";
 
-type PublicNotification = Omit<Prisma.NotificationGetPayload<object>, 'payload'>;
-import { PrismaService } from '../prisma/prisma.service';
+type PublicNotification = Omit<
+  Prisma.NotificationGetPayload<object>,
+  "payload"
+>;
+import { PrismaService } from "../prisma/prisma.service";
 
-type NotificationWithChannels = Prisma.NotificationGetPayload<{ include: { channels: true } }>;
-import { ChannelDispatcherService } from '../channels/channel-dispatcher.service';
-import { UserResolverService } from '../user/user-resolver.service';
-import type { RecipientContext } from '../channels/channel.interface';
-import type { SendNotificationDto } from './dto/send-notification.dto';
-import type { ListNotificationsDto } from './dto/list-notifications.dto';
+type NotificationWithChannels = Prisma.NotificationGetPayload<{
+  include: { channels: true };
+}>;
+import { ChannelDispatcherService } from "../channels/channel-dispatcher.service";
+import { UserResolverService } from "../user/user-resolver.service";
+import type { RecipientContext } from "../channels/channel.interface";
+import type { SendNotificationDto } from "./dto/send-notification.dto";
+import type { ListNotificationsDto } from "./dto/list-notifications.dto";
 
 @Injectable()
 export class NotificationsService {
@@ -25,29 +30,33 @@ export class NotificationsService {
 
     // ntfy action buttons can carry one-time tokens: they go to the channel
     // in memory only, never into the stored notification (inbox, SSE, DB).
-    const { stored: storedOverrides, transient } = splitTransientOverrides(dto.channelOverrides);
+    const { stored: storedOverrides, transient } = splitTransientOverrides(
+      dto.channelOverrides,
+    );
 
-    const ttlDays = dto.ttlDays ?? parseInt(process.env['NOTIFICATION_TTL_DAYS'] ?? '30', 10);
+    const ttlDays =
+      dto.ttlDays ?? parseInt(process.env["NOTIFICATION_TTL_DAYS"] ?? "30", 10);
     const expiresAt = new Date(Date.now() + ttlDays * 86_400_000);
 
     await Promise.all(
       recipients.map(async (recipient) => {
-        const notification: NotificationWithChannels = await this.prisma.notification.create({
-          data: {
-            recipientId: recipient.userId,
-            senderId,
-            title: dto.message.title,
-            body: dto.message.body,
-            payload: (storedOverrides as Prisma.InputJsonValue) ?? undefined,
-            data: (dto.data as Prisma.InputJsonValue) ?? undefined,
-            expiresAt,
-            contextKey: dto.contextKey,
-            channels: {
-              create: dto.channels.map((channel) => ({ channel })),
+        const notification: NotificationWithChannels =
+          await this.prisma.notification.create({
+            data: {
+              recipientId: recipient.userId,
+              senderId,
+              title: dto.message.title,
+              body: dto.message.body,
+              payload: (storedOverrides as Prisma.InputJsonValue) ?? undefined,
+              data: (dto.data as Prisma.InputJsonValue) ?? undefined,
+              expiresAt,
+              contextKey: dto.contextKey,
+              channels: {
+                create: dto.channels.map((channel) => ({ channel })),
+              },
             },
-          },
-          include: { channels: true },
-        });
+            include: { channels: true },
+          });
 
         await this.dispatcher.dispatch(
           notification,
@@ -74,20 +83,23 @@ export class NotificationsService {
       recipientId: userId,
       deletedAt: null,
       expiresAt: { gt: new Date() },
-      ...(dto.filter === 'unread' ? { readAt: null } : {}),
+      ...(dto.filter === "unread" ? { readAt: null } : {}),
     };
 
     const [notifications, total] = await Promise.all([
       this.prisma.notification.findMany({
         where,
-        orderBy: [{ readAt: 'asc' }, { createdAt: 'desc' }],
+        orderBy: [{ readAt: "asc" }, { createdAt: "desc" }],
         skip,
         take: limit,
       }),
       this.prisma.notification.count({ where }),
     ]);
 
-    return { notifications: notifications.map(({ payload: _p, ...n }) => n), total };
+    return {
+      notifications: notifications.map(({ payload: _p, ...n }) => n),
+      total,
+    };
   }
 
   async markRead(id: string, userId: string): Promise<PublicNotification> {
@@ -143,23 +155,32 @@ export class NotificationsService {
 
   async countUnread(userId: string): Promise<number> {
     return this.prisma.notification.count({
-      where: { recipientId: userId, readAt: null, deletedAt: null, expiresAt: { gt: new Date() } },
+      where: {
+        recipientId: userId,
+        readAt: null,
+        deletedAt: null,
+        expiresAt: { gt: new Date() },
+      },
     });
   }
 
-  private async resolveRecipients(dto: SendNotificationDto): Promise<RecipientContext[]> {
-    if (dto.recipientType === 'user') {
-      if (!dto.recipientUserId) throw new BadRequestException('recipientUserId is required');
+  private async resolveRecipients(
+    dto: SendNotificationDto,
+  ): Promise<RecipientContext[]> {
+    if (dto.recipientType === "user") {
+      if (!dto.recipientUserId)
+        throw new BadRequestException("recipientUserId is required");
       return [await this.userResolver.resolveById(dto.recipientUserId)];
     }
 
-    if (dto.recipientType === 'role') {
-      if (!dto.recipientRole) throw new BadRequestException('recipientRole is required');
+    if (dto.recipientType === "role") {
+      if (!dto.recipientRole)
+        throw new BadRequestException("recipientRole is required");
       return this.userResolver.resolveByRole(dto.recipientRole);
     }
 
     if (!dto.recipientUserIds?.length)
-      throw new BadRequestException('recipientUserIds is required');
+      throw new BadRequestException("recipientUserIds is required");
     return this.userResolver.resolveByIds(dto.recipientUserIds);
   }
 }
@@ -171,8 +192,9 @@ export function splitTransientOverrides(overrides: Overrides | undefined): {
   stored: Overrides | undefined;
   transient: Overrides | undefined;
 } {
-  const actions = overrides?.['ntfy']?.['actions'];
-  if (!overrides || actions === undefined) return { stored: overrides, transient: undefined };
-  const { actions: _actions, ...ntfy } = overrides['ntfy'] ?? {};
+  const actions = overrides?.["ntfy"]?.["actions"];
+  if (!overrides || actions === undefined)
+    return { stored: overrides, transient: undefined };
+  const { actions: _actions, ...ntfy } = overrides["ntfy"] ?? {};
   return { stored: { ...overrides, ntfy }, transient: { ntfy: { actions } } };
 }

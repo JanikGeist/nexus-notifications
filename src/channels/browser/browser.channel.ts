@@ -1,7 +1,15 @@
-import { Injectable, InternalServerErrorException, Logger } from '@nestjs/common';
-import * as webPush from 'web-push';
-import type { UserChannelSetting, WebPushSubscription } from '@prisma/client';
-import type { ChannelHandler, ChannelMessage, RecipientContext } from '../channel.interface';
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+} from "@nestjs/common";
+import * as webPush from "web-push";
+import type { UserChannelSetting, WebPushSubscription } from "@prisma/client";
+import type {
+  ChannelHandler,
+  ChannelMessage,
+  RecipientContext,
+} from "../channel.interface";
 
 interface BrowserOverride {
   title?: string;
@@ -16,12 +24,15 @@ const SAME_SITE_PATH = /^\/(?!\/)[^\s\\]*$/;
 
 @Injectable()
 export class BrowserChannelHandler implements ChannelHandler {
-  readonly channel = 'browser';
-  readonly label = 'Browser push';
+  readonly channel = "browser";
+  readonly label = "Browser push";
 
   private readonly logger = new Logger(BrowserChannelHandler.name);
 
-  canSend(setting: UserChannelSetting | null, subscriptions: WebPushSubscription[]): boolean {
+  canSend(
+    setting: UserChannelSetting | null,
+    subscriptions: WebPushSubscription[],
+  ): boolean {
     const enabled = setting === null ? true : setting.enabled;
     return enabled && subscriptions.length > 0;
   }
@@ -33,12 +44,12 @@ export class BrowserChannelHandler implements ChannelHandler {
     _setting: UserChannelSetting | null,
     subscriptions: WebPushSubscription[],
   ): Promise<void> {
-    const publicKey = process.env['VAPID_PUBLIC_KEY'];
-    const privateKey = process.env['VAPID_PRIVATE_KEY'];
-    const subject = process.env['VAPID_SUBJECT'];
+    const publicKey = process.env["VAPID_PUBLIC_KEY"];
+    const privateKey = process.env["VAPID_PRIVATE_KEY"];
+    const subject = process.env["VAPID_SUBJECT"];
 
     if (!publicKey || !privateKey || !subject) {
-      throw new InternalServerErrorException('VAPID keys are not configured');
+      throw new InternalServerErrorException("VAPID keys are not configured");
     }
 
     webPush.setVapidDetails(subject, publicKey, privateKey);
@@ -49,18 +60,23 @@ export class BrowserChannelHandler implements ChannelHandler {
       title: browserOverride?.title ?? message.title,
       body: browserOverride?.body ?? message.body,
       icon: browserOverride?.icon,
-      ...(typeof url === 'string' && SAME_SITE_PATH.test(url) ? { url } : {}),
+      ...(typeof url === "string" && SAME_SITE_PATH.test(url) ? { url } : {}),
     });
 
     await Promise.all(
       subscriptions.map(async (sub) => {
         try {
           await webPush.sendNotification(
-            { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+            {
+              endpoint: sub.endpoint,
+              keys: { p256dh: sub.p256dh, auth: sub.auth },
+            },
             payload,
           );
         } catch (err) {
-          this.logger.error(`Web Push failed for endpoint ${sub.endpoint}: ${String(err)}`);
+          this.logger.error(
+            `Web Push failed for endpoint ${sub.endpoint}: ${String(err)}`,
+          );
           throw err;
         }
       }),

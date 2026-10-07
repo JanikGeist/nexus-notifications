@@ -1,8 +1,8 @@
-import { Module } from '@nestjs/common';
-import { NotificationsService } from './notifications.service';
-import { NotificationsController } from './notifications.controller';
-import { ChannelsModule } from '../channels/channels.module';
-import { UserModule } from '../user/user.module';
+import { Module } from "@nestjs/common";
+import { NotificationsService } from "./notifications.service";
+import { NotificationsController } from "./notifications.controller";
+import { ChannelsModule } from "../channels/channels.module";
+import { UserModule } from "../user/user.module";
 
 @Module({
   imports: [ChannelsModule, UserModule],

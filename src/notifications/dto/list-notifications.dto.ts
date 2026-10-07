@@ -1,10 +1,10 @@
-import { IsIn, IsInt, IsOptional, Min } from 'class-validator';
-import { Type } from 'class-transformer';
+import { IsIn, IsInt, IsOptional, Min } from "class-validator";
+import { Type } from "class-transformer";
 
 export class ListNotificationsDto {
   @IsOptional()
-  @IsIn(['all', 'unread'])
-  filter?: 'all' | 'unread' = 'all';
+  @IsIn(["all", "unread"])
+  filter?: "all" | "unread" = "all";
 
   @IsOptional()
   @IsInt()

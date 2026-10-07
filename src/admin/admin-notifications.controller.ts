@@ -1,16 +1,30 @@
-import { Body, Controller, HttpCode, HttpStatus, Post, UseGuards } from '@nestjs/common';
-import { AdminGuard, CurrentIdentity, type Identity } from '@janikgeist/nexus-authz';
-import { NotificationsService } from '../notifications/notifications.service';
-import { SendNotificationDto } from '../notifications/dto/send-notification.dto';
+import {
+  Body,
+  Controller,
+  HttpCode,
+  HttpStatus,
+  Post,
+  UseGuards,
+} from "@nestjs/common";
+import {
+  AdminGuard,
+  CurrentIdentity,
+  type Identity,
+} from "@janikgeist/nexus-authz";
+import { NotificationsService } from "../notifications/notifications.service";
+import { SendNotificationDto } from "../notifications/dto/send-notification.dto";
 
-@Controller('admin/notifications')
+@Controller("admin/notifications")
 @UseGuards(AdminGuard)
 export class AdminNotificationsController {
   constructor(private readonly notifications: NotificationsService) {}
 
   @Post()
   @HttpCode(HttpStatus.ACCEPTED)
-  async send(@Body() dto: SendNotificationDto, @CurrentIdentity() identity: Identity) {
+  async send(
+    @Body() dto: SendNotificationDto,
+    @CurrentIdentity() identity: Identity,
+  ) {
     await this.notifications.send(dto, identity.userId);
     return { accepted: true };
   }

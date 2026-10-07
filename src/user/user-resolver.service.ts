@@ -1,6 +1,10 @@
-import { Injectable, InternalServerErrorException, NotFoundException } from '@nestjs/common';
-import { DelegationTokenService } from '@janikgeist/nexus-authz';
-import type { RecipientContext } from '../channels/channel.interface';
+import {
+  Injectable,
+  InternalServerErrorException,
+  NotFoundException,
+} from "@nestjs/common";
+import { DelegationTokenService } from "@janikgeist/nexus-authz";
+import type { RecipientContext } from "../channels/channel.interface";
 
 @Injectable()
 export class UserResolverService {
@@ -8,17 +12,29 @@ export class UserResolverService {
 
   async resolveById(userId: string): Promise<RecipientContext> {
     const token = this.tokens.sign();
-    const baseUrl = process.env['NEXUS_USER_INTERNAL_URL'] ?? 'http://nexus-user-web:80';
+    const baseUrl =
+      process.env["NEXUS_USER_INTERNAL_URL"] ?? "http://nexus-user-web:80";
 
-    const res = await fetch(`${baseUrl}/internal/users/${encodeURIComponent(userId)}`, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(5000),
-    });
+    const res = await fetch(
+      `${baseUrl}/internal/users/${encodeURIComponent(userId)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(5000),
+      },
+    );
 
-    if (res.status === 404) throw new NotFoundException(`User "${userId}" not found`);
-    if (!res.ok) throw new InternalServerErrorException('Failed to resolve user from nexus-user');
+    if (res.status === 404)
+      throw new NotFoundException(`User "${userId}" not found`);
+    if (!res.ok)
+      throw new InternalServerErrorException(
+        "Failed to resolve user from nexus-user",
+      );
 
-    const data = (await res.json()) as { id: string; email: string; username: string };
+    const data = (await res.json()) as {
+      id: string;
+      email: string;
+      username: string;
+    };
     return { userId: data.id, email: data.email, username: data.username };
   }
 
@@ -28,19 +44,33 @@ export class UserResolverService {
    */
   async resolveByRole(role: string): Promise<RecipientContext[]> {
     const token = this.tokens.sign();
-    const baseUrl = process.env['NEXUS_USER_INTERNAL_URL'] ?? 'http://nexus-user-web:80';
+    const baseUrl =
+      process.env["NEXUS_USER_INTERNAL_URL"] ?? "http://nexus-user-web:80";
 
-    const res = await fetch(`${baseUrl}/internal/users/by-role?roles=${encodeURIComponent(role)}`, {
-      headers: { Authorization: `Bearer ${token}` },
-      signal: AbortSignal.timeout(5000),
-    });
+    const res = await fetch(
+      `${baseUrl}/internal/users/by-role?roles=${encodeURIComponent(role)}`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(5000),
+      },
+    );
 
     if (!res.ok) {
-      throw new InternalServerErrorException('Failed to resolve users by role from nexus-user');
+      throw new InternalServerErrorException(
+        "Failed to resolve users by role from nexus-user",
+      );
     }
 
-    const data = (await res.json()) as { id: string; email: string; username: string }[];
-    return data.map((u) => ({ userId: u.id, email: u.email, username: u.username }));
+    const data = (await res.json()) as {
+      id: string;
+      email: string;
+      username: string;
+    }[];
+    return data.map((u) => ({
+      userId: u.id,
+      email: u.email,
+      username: u.username,
+    }));
   }
 
   async resolveByIds(userIds: string[]): Promise<RecipientContext[]> {

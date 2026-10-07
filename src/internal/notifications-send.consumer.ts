@@ -1,17 +1,25 @@
-import { HttpException, Inject, Injectable, OnModuleInit } from '@nestjs/common';
-import { plainToInstance } from 'class-transformer';
-import { validate } from 'class-validator';
-import { AUTHZ_OPTIONS, type ResolvedAuthzOptions } from '@janikgeist/nexus-authz';
+import {
+  HttpException,
+  Inject,
+  Injectable,
+  OnModuleInit,
+} from "@nestjs/common";
+import { plainToInstance } from "class-transformer";
+import { validate } from "class-validator";
+import {
+  AUTHZ_OPTIONS,
+  type ResolvedAuthzOptions,
+} from "@janikgeist/nexus-authz";
 import {
   COMMANDS_EXCHANGE,
   MessageConsumers,
   PoisonMessageError,
-} from '@janikgeist/nexus-messaging';
-import { NotificationsService } from '../notifications/notifications.service';
-import { SendNotificationDto } from '../notifications/dto/send-notification.dto';
+} from "@janikgeist/nexus-messaging";
+import { NotificationsService } from "../notifications/notifications.service";
+import { SendNotificationDto } from "../notifications/dto/send-notification.dto";
 
 /** Routing key of the command other services send notifications with. */
-export const SEND_NOTIFICATION_COMMAND = 'notifications.send';
+export const SEND_NOTIFICATION_COMMAND = "notifications.send";
 
 /**
  * The queued counterpart of `POST /internal/notifications`: the same payload,
@@ -33,12 +41,16 @@ export class NotificationsSendConsumer implements OnModuleInit {
 
   async onModuleInit(): Promise<void> {
     await this.consumers.register<SendNotificationDto>({
-      purpose: 'send',
-      bindings: [{ exchange: COMMANDS_EXCHANGE, routingKey: SEND_NOTIFICATION_COMMAND }],
+      purpose: "send",
+      bindings: [
+        { exchange: COMMANDS_EXCHANGE, routingKey: SEND_NOTIFICATION_COMMAND },
+      ],
       validate: toSendNotificationDto,
       handle: async ({ data, caller }) => {
         if (!this.allowedCallers.has(`nexus-${caller}`)) {
-          throw new PoisonMessageError(`caller ${caller} may not send notifications`);
+          throw new PoisonMessageError(
+            `caller ${caller} may not send notifications`,
+          );
         }
         try {
           await this.notifications.send(data, null);
@@ -55,15 +67,22 @@ export class NotificationsSendConsumer implements OnModuleInit {
 }
 
 /** Validates like the HTTP endpoint's global ValidationPipe. */
-export async function toSendNotificationDto(data: unknown): Promise<SendNotificationDto> {
-  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
-    throw new PoisonMessageError('data is not an object');
+export async function toSendNotificationDto(
+  data: unknown,
+): Promise<SendNotificationDto> {
+  if (typeof data !== "object" || data === null || Array.isArray(data)) {
+    throw new PoisonMessageError("data is not an object");
   }
   const dto = plainToInstance(SendNotificationDto, data);
-  const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: true });
+  const errors = await validate(dto, {
+    whitelist: true,
+    forbidNonWhitelisted: true,
+  });
   if (errors.length > 0) {
     const problems = errors.flatMap((e) => flatten(e.property, e));
-    throw new PoisonMessageError(`invalid notification: ${problems.join('; ')}`);
+    throw new PoisonMessageError(
+      `invalid notification: ${problems.join("; ")}`,
+    );
   }
   return dto;
 }
@@ -75,7 +94,9 @@ function flatten(
     children?: Array<typeof error & { property: string }>;
   },
 ): string[] {
-  const own = Object.values(error.constraints ?? {}).map((c) => `${path}: ${c}`);
+  const own = Object.values(error.constraints ?? {}).map(
+    (c) => `${path}: ${c}`,
+  );
   const nested = (error.children ?? []).flatMap((child) =>
     flatten(`${path}.${child.property}`, child),
   );
