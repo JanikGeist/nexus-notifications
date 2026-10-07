@@ -7,7 +7,7 @@ import type {
 } from "../channel.interface";
 
 // Self-hosted ntfy server (Docker DNS name by default) + service publish token.
-// See nexus-infra/docs/runbook-ntfy.md for how the token is provisioned.
+// See the Notion runbook "ntfy phone push: setup and user onboarding" for how the token is provisioned.
 const NTFY_BASE_URL = process.env["NTFY_BASE_URL"] ?? "http://ntfy";
 const NTFY_TOKEN = process.env["NTFY_TOKEN"] ?? "";
 
