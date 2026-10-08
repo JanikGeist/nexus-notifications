@@ -66,16 +66,27 @@ describe("HTTP pipeline (e2e)", () => {
     });
   });
 
-  it.each(["https://redis:6379/", "https://127.0.0.1/"])(
+  // redis is refused by the DTO already (no TLD); the others pass it and are
+  // refused by PushEndpointValidator, which proves it is wired into the app.
+  it.each([
+    ["https://redis:6379/", "endpoint must be a URL address"],
+    ["https://127.0.0.1/", "Push endpoint must be a public address"],
+    ["https://10.0.0.1/", "Push endpoint must be a public address"],
+    ["https://[::1]/", "Push endpoint must be a public address"],
+  ])(
     "400s a push subscription to the internal endpoint %s",
-    async (endpoint) => {
+    async (endpoint, detail) => {
       const res = await request(app.getHttpServer())
         .post("/push-subscription")
         .set(IDENTITY)
         .send({ endpoint, p256dh: "key", auth: "auth" })
         .expect(400)
         .expect("Content-Type", /^application\/problem\+json/);
-      expect(res.body).toMatchObject({ status: 400, title: "Bad Request" });
+      expect(res.body).toMatchObject({
+        status: 400,
+        title: "Bad Request",
+        detail,
+      });
     },
   );
 
