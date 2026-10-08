@@ -5,6 +5,12 @@ import { lookup } from "node:dns/promises";
 /** Resolves a host name to every address it points to. */
 export type ResolveHost = (hostname: string) => Promise<string[]>;
 
+/**
+ * The one refusal that may be temporary (DNS down): at send time it fails the
+ * send instead of skipping the subscription, so an outage stays visible.
+ */
+export const UNRESOLVED_PUSH_HOST = "Push endpoint host does not resolve";
+
 /** Injection token to replace DNS resolution (tests). */
 export const RESOLVE_HOST = Symbol("RESOLVE_HOST");
 
@@ -105,7 +111,7 @@ export class PushEndpointValidator {
     try {
       addresses = await this.resolve(host);
     } catch {
-      return "Push endpoint host does not resolve";
+      return UNRESOLVED_PUSH_HOST;
     }
     if (addresses.length === 0 || !addresses.every(isPublicAddress)) {
       return "Push endpoint must be a public host";

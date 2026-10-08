@@ -112,6 +112,21 @@ describe("BrowserChannelHandler", () => {
       expect(endpoints).toEqual(["https://push.a.com", "https://push.b.com"]);
     });
 
+    it("fails the send instead of skipping when the host doesn't resolve", async () => {
+      const offline = new BrowserChannelHandler(
+        new PushEndpointValidator(async () => {
+          throw new Error("EAI_AGAIN");
+        }),
+      );
+
+      await expect(
+        offline.send(message, undefined, recipient, null, [
+          makeSub("https://push.a.com"),
+        ]),
+      ).rejects.toThrow("does not resolve");
+      expect(mockedWebPush.sendNotification).not.toHaveBeenCalled();
+    });
+
     it("never calls a stored endpoint on an internal address", async () => {
       await handler.send(message, undefined, recipient, null, [
         makeSub("https://push.a.com"),
