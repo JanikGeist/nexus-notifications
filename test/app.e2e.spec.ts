@@ -66,6 +66,19 @@ describe("HTTP pipeline (e2e)", () => {
     });
   });
 
+  it.each(["https://redis:6379/", "https://127.0.0.1/"])(
+    "400s a push subscription to the internal endpoint %s",
+    async (endpoint) => {
+      const res = await request(app.getHttpServer())
+        .post("/push-subscription")
+        .set(IDENTITY)
+        .send({ endpoint, p256dh: "key", auth: "auth" })
+        .expect(400)
+        .expect("Content-Type", /^application\/problem\+json/);
+      expect(res.body).toMatchObject({ status: 400, title: "Bad Request" });
+    },
+  );
+
   it("404s an unknown route as a Problem Details body", async () => {
     const res = await request(app.getHttpServer())
       .get("/no/such/route")

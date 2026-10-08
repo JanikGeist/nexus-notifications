@@ -1,7 +1,8 @@
-import { IsString, IsUrl } from "class-validator";
+import { IsString, IsUrl, MaxLength } from "class-validator";
 
 export class RegisterPushDto {
-  @IsUrl()
+  @IsUrl({ protocols: ["https"], require_protocol: true })
+  @MaxLength(512)
   endpoint!: string;
 
   @IsString()
