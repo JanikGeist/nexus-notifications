@@ -11,7 +11,7 @@ export class UserResolverService {
   constructor(private readonly tokens: DelegationTokenService) {}
 
   async resolveById(userId: string): Promise<RecipientContext> {
-    const token = this.tokens.sign();
+    const token = this.tokens.sign("nexus-user");
     const baseUrl =
       process.env["NEXUS_USER_INTERNAL_URL"] ?? "http://nexus-user-web:80";
 
@@ -43,7 +43,7 @@ export class UserResolverService {
    * (nexus-user expands it, so ROLE_USER also reaches admins).
    */
   async resolveByRole(role: string): Promise<RecipientContext[]> {
-    const token = this.tokens.sign();
+    const token = this.tokens.sign("nexus-user");
     const baseUrl =
       process.env["NEXUS_USER_INTERNAL_URL"] ?? "http://nexus-user-web:80";
 
