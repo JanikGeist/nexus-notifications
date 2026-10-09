@@ -32,6 +32,18 @@ const TOKENS = new DelegationTokenService(
   }),
 );
 
+/** The `aud` of the delegation token a request was sent with. */
+function audienceOf(init: RequestInit | undefined): unknown {
+  const headers = (init?.headers ?? {}) as Record<string, string>;
+  const auth = headers["Authorization"] ?? headers["authorization"] ?? "";
+  const payload = auth.slice(7).split(".")[1] ?? "";
+  return (
+    JSON.parse(Buffer.from(payload, "base64url").toString()) as {
+      aud?: unknown;
+    }
+  ).aud;
+}
+
 function makeHandler(): EmailChannelHandler {
   jest.spyOn(fs, "readFileSync").mockReturnValue(HBS_TEMPLATE);
   return new EmailChannelHandler(TOKENS);
@@ -77,6 +89,24 @@ describe("EmailChannelHandler", () => {
       username: "alice",
     };
     const message = { title: "Hello", body: "World" };
+
+    it("fetches the photo from nexus-files with a token addressed to it", async () => {
+      const fetchSpy = jest
+        .spyOn(global, "fetch")
+        .mockResolvedValueOnce(
+          new Response(new Uint8Array([1, 2, 3]), {
+            status: 200,
+            headers: { "content-type": "image/png" },
+          }),
+        )
+        .mockResolvedValue({ ok: true } as Response);
+
+      await handler.send(message, { photoFileId: "f-1" }, recipient, null, []);
+
+      const [url, init] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
+      expect(String(url)).toMatch(/\/internal\/files\/f-1\/stream$/);
+      expect(audienceOf(init)).toBe("nexus-files");
+    });
 
     it("POSTs to the Mailgun messages endpoint", async () => {
       const fetchSpy = jest

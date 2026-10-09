@@ -116,6 +116,21 @@ describe("UserResolverService", () => {
   });
 
   describe("resolveByRole", () => {
+    it("addresses the token to nexus-user", async () => {
+      const spy = mockFetch(200, []);
+
+      await service.resolveByRole("ROLE_USER");
+
+      const [, options] = spy.mock.calls[0]! as Parameters<typeof fetch>;
+      const token = (options?.headers as Record<string, string>)[
+        "Authorization"
+      ]!.slice(7);
+      const payload = JSON.parse(
+        Buffer.from(token.split(".")[1]!, "base64url").toString(),
+      ) as { aud: string };
+      expect(payload.aud).toBe("nexus-user");
+    });
+
     it("returns a list of RecipientContexts for a role", async () => {
       mockFetch(200, [
         { id: "u-1", email: "a@example.com", username: "alice" },
