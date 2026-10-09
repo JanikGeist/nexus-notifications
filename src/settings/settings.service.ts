@@ -5,6 +5,7 @@ import {
   type WebPushSubscription,
 } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
+import { PushEndpointValidator } from "../channels/browser/push-endpoint.validator";
 
 export interface UpsertChannelSettingDto {
   enabled: boolean;
@@ -19,7 +20,10 @@ export interface RegisterPushDto {
 
 @Injectable()
 export class SettingsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly pushEndpoints: PushEndpointValidator,
+  ) {}
 
   async getChannelSettings(userId: string): Promise<UserChannelSetting[]> {
     return this.prisma.userChannelSetting.findMany({ where: { userId } });
@@ -71,6 +75,9 @@ export class SettingsService {
     userId: string,
     dto: RegisterPushDto,
   ): Promise<WebPushSubscription> {
+    const problem = await this.pushEndpoints.problem(dto.endpoint);
+    if (problem) throw new BadRequestException(problem);
+
     return this.prisma.webPushSubscription.upsert({
       where: { userId_endpoint: { userId, endpoint: dto.endpoint } },
       create: {

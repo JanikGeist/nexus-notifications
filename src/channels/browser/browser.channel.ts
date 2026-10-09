@@ -10,6 +10,10 @@ import type {
   ChannelMessage,
   RecipientContext,
 } from "../channel.interface";
+import {
+  PushEndpointValidator,
+  UNRESOLVED_PUSH_HOST,
+} from "./push-endpoint.validator";
 
 interface BrowserOverride {
   title?: string;
@@ -28,6 +32,8 @@ export class BrowserChannelHandler implements ChannelHandler {
   readonly label = "Browser push";
 
   private readonly logger = new Logger(BrowserChannelHandler.name);
+
+  constructor(private readonly pushEndpoints: PushEndpointValidator) {}
 
   canSend(
     setting: UserChannelSetting | null,
@@ -65,6 +71,21 @@ export class BrowserChannelHandler implements ChannelHandler {
 
     await Promise.all(
       subscriptions.map(async (sub) => {
+        // Checked again before every send: subscriptions stored before the
+        // registration check existed, or a host that now resolves elsewhere.
+        const problem = await this.pushEndpoints.problem(sub.endpoint);
+        if (problem === UNRESOLVED_PUSH_HOST) {
+          this.logger.error(
+            `Web Push failed for subscription ${sub.id}: ${problem}`,
+          );
+          throw new Error(problem);
+        }
+        if (problem) {
+          this.logger.warn(
+            `Web Push skipped for subscription ${sub.id}: ${problem}`,
+          );
+          return;
+        }
         try {
           await webPush.sendNotification(
             {

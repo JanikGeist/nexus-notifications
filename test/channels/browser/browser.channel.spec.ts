@@ -1,6 +1,7 @@
 import { InternalServerErrorException } from "@nestjs/common";
 import * as webPush from "web-push";
 import { BrowserChannelHandler } from "../../../src/channels/browser/browser.channel";
+import { PushEndpointValidator } from "../../../src/channels/browser/push-endpoint.validator";
 import type { UserChannelSetting, WebPushSubscription } from "@prisma/client";
 
 jest.mock("web-push");
@@ -40,7 +41,10 @@ describe("BrowserChannelHandler", () => {
       VAPID_PRIVATE_KEY: "private-key",
       VAPID_SUBJECT: "mailto:admin@example.com",
     };
-    handler = new BrowserChannelHandler();
+    // push.example.com stands in for a real push service on a public address.
+    handler = new BrowserChannelHandler(
+      new PushEndpointValidator(async () => ["93.184.216.34"]),
+    );
     mockedWebPush.sendNotification.mockResolvedValue(
       {} as Awaited<ReturnType<typeof webPush.sendNotification>>,
     );
@@ -106,6 +110,34 @@ describe("BrowserChannelHandler", () => {
         ([sub]) => sub.endpoint,
       );
       expect(endpoints).toEqual(["https://push.a.com", "https://push.b.com"]);
+    });
+
+    it("fails the send instead of skipping when the host doesn't resolve", async () => {
+      const offline = new BrowserChannelHandler(
+        new PushEndpointValidator(async () => {
+          throw new Error("EAI_AGAIN");
+        }),
+      );
+
+      await expect(
+        offline.send(message, undefined, recipient, null, [
+          makeSub("https://push.a.com"),
+        ]),
+      ).rejects.toThrow("does not resolve");
+      expect(mockedWebPush.sendNotification).not.toHaveBeenCalled();
+    });
+
+    it("never calls a stored endpoint on an internal address", async () => {
+      await handler.send(message, undefined, recipient, null, [
+        makeSub("https://push.a.com"),
+        makeSub("https://127.0.0.1/"),
+        makeSub("https://redis/"),
+      ]);
+
+      const endpoints = mockedWebPush.sendNotification.mock.calls.map(
+        ([sub]) => sub.endpoint,
+      );
+      expect(endpoints).toEqual(["https://push.a.com"]);
     });
 
     it("sends a JSON payload with title and body", async () => {

@@ -3,6 +3,7 @@ import { mockDeep, type DeepMockProxy } from "jest-mock-extended";
 import { Prisma } from "@prisma/client";
 import { SettingsService } from "../../src/settings/settings.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
+import { PushEndpointValidator } from "../../src/channels/browser/push-endpoint.validator";
 
 describe("SettingsService", () => {
   let service: SettingsService;
@@ -12,7 +13,10 @@ describe("SettingsService", () => {
   beforeEach(() => {
     process.env = { ...originalEnv };
     prisma = mockDeep<PrismaService>();
-    service = new SettingsService(prisma);
+    service = new SettingsService(
+      prisma,
+      new PushEndpointValidator(async () => ["93.184.216.34"]),
+    );
   });
 
   afterEach(() => {
@@ -205,6 +209,23 @@ describe("SettingsService", () => {
           },
         }),
       );
+    });
+  });
+
+  describe("registerPushSubscription with a non-public endpoint", () => {
+    it.each([
+      "https://127.0.0.1/",
+      "https://redis/",
+      "http://push.example.com",
+    ])("refuses %s with 400 and stores nothing", async (endpoint) => {
+      await expect(
+        service.registerPushSubscription("u-1", {
+          endpoint,
+          p256dh: "key",
+          auth: "auth",
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(prisma.webPushSubscription.upsert).not.toHaveBeenCalled();
     });
   });
 
