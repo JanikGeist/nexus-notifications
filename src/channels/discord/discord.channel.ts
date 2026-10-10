@@ -124,7 +124,7 @@ export class DiscordChannelHandler implements ChannelHandler {
   private async fetchFileBytes(
     fileId: string,
   ): Promise<{ bytes: ArrayBuffer; contentType: string; filename: string }> {
-    const token = this.tokens.sign();
+    const token = this.tokens.sign("nexus-files");
 
     const res = await fetch(`${FILES_URL}/internal/files/${fileId}/stream`, {
       headers: { Authorization: `Bearer ${token}` },
