@@ -2,10 +2,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from "@nestjs/common";
-import {
-  DelegationTokenService,
-  resolveAuthzOptions,
-} from "@janikgeist/nexus-authz";
+import { fakeServiceTokens } from "@janikgeist/nexus-authz/testing";
 import { UserResolverService } from "../../src/user/user-resolver.service";
 
 const originalEnv = process.env;
@@ -20,19 +17,14 @@ function mockFetch(status: number, body: unknown) {
 
 describe("UserResolverService", () => {
   let service: UserResolverService;
+  const tokens = fakeServiceTokens();
 
   beforeEach(() => {
     process.env = {
       ...originalEnv,
-      INTERNAL_JWT_SECRET: "test-secret-at-least-32-bytes-long!!",
-      INTERNAL_JWT_ISSUER: "http://auth.localhost",
       NEXUS_USER_INTERNAL_URL: "http://nexus-user-web:80",
     };
-    service = new UserResolverService(
-      new DelegationTokenService(
-        resolveAuthzOptions({ serviceName: "nexus-notifications" }),
-      ),
-    );
+    service = new UserResolverService(tokens);
   });
 
   afterEach(() => {
@@ -66,7 +58,7 @@ describe("UserResolverService", () => {
       expect(String(url)).toBe("http://nexus-user-web:80/internal/users/u-1");
     });
 
-    it("sends a Bearer delegation JWT", async () => {
+    it("sends a Bearer service token", async () => {
       const spy = mockFetch(200, {
         id: "u-1",
         email: "a@example.com",
@@ -77,7 +69,7 @@ describe("UserResolverService", () => {
 
       const [, options] = spy.mock.calls[0]! as Parameters<typeof fetch>;
       expect(
-        (options?.headers as Record<string, string>)["Authorization"],
+        (options?.headers as Record<string, string>)["authorization"],
       ).toMatch(/^Bearer /);
     });
 
@@ -91,13 +83,7 @@ describe("UserResolverService", () => {
       await service.resolveById("u-1");
 
       const [, options] = spy.mock.calls[0]! as Parameters<typeof fetch>;
-      const token = (options?.headers as Record<string, string>)[
-        "Authorization"
-      ]!.slice(7);
-      const payload = JSON.parse(
-        Buffer.from(token.split(".")[1]!, "base64url").toString(),
-      ) as { aud: string };
-      expect(payload.aud).toBe("nexus-user");
+      expect(tokens.audienceOf(options?.headers)).toBe("nexus-user");
     });
 
     it("throws NotFoundException when nexus-user returns 404", async () => {
@@ -122,13 +108,7 @@ describe("UserResolverService", () => {
       await service.resolveByRole("ROLE_USER");
 
       const [, options] = spy.mock.calls[0]! as Parameters<typeof fetch>;
-      const token = (options?.headers as Record<string, string>)[
-        "Authorization"
-      ]!.slice(7);
-      const payload = JSON.parse(
-        Buffer.from(token.split(".")[1]!, "base64url").toString(),
-      ) as { aud: string };
-      expect(payload.aud).toBe("nexus-user");
+      expect(tokens.audienceOf(options?.headers)).toBe("nexus-user");
     });
 
     it("returns a list of RecipientContexts for a role", async () => {

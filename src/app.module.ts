@@ -22,7 +22,10 @@ import { UserCleanupConsumer } from "./users/user-cleanup.consumer";
   imports: [
     ScheduleModule.forRoot(),
     PrismaModule,
-    AuthzModule.forRoot({ serviceName: "nexus-notifications" }),
+    AuthzModule.forRoot({
+      serviceName: "nexus-notifications",
+      callsServices: true,
+    }),
     MessagingModule.forRoot({
       serviceName: "notifications",
       idempotency: {

@@ -1,7 +1,4 @@
-import {
-  DelegationTokenService,
-  resolveAuthzOptions,
-} from "@janikgeist/nexus-authz";
+import { fakeServiceTokens } from "@janikgeist/nexus-authz/testing";
 import { DiscordChannelHandler } from "../../../src/channels/discord/discord.channel";
 import type { ChannelHandler } from "../../../src/channels/channel.interface";
 import type { Prisma, UserChannelSetting } from "@prisma/client";
@@ -20,24 +17,11 @@ function makeSetting(
   };
 }
 
-const TOKENS = new DelegationTokenService(
-  resolveAuthzOptions({
-    serviceName: "nexus-notifications",
-    secret: "test-secret-at-least-32-bytes-long!!",
-    issuer: "http://auth.test",
-  }),
-);
+const TOKENS = fakeServiceTokens();
 
-/** The `aud` of the delegation token a request was sent with. */
+/** The service the request's token was addressed to. */
 function audienceOf(init: RequestInit | undefined): unknown {
-  const headers = (init?.headers ?? {}) as Record<string, string>;
-  const auth = headers["Authorization"] ?? headers["authorization"] ?? "";
-  const payload = auth.slice(7).split(".")[1] ?? "";
-  return (
-    JSON.parse(Buffer.from(payload, "base64url").toString()) as {
-      aud?: unknown;
-    }
-  ).aud;
+  return TOKENS.audienceOf(init?.headers);
 }
 
 describe("DiscordChannelHandler", () => {

@@ -1,5 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { DelegationTokenService } from "@janikgeist/nexus-authz";
+import { ServiceTokenClient } from "@janikgeist/nexus-authz";
 import type { UserChannelSetting } from "@prisma/client";
 import type {
   ChannelHandler,
@@ -26,7 +26,7 @@ export class DiscordChannelHandler implements ChannelHandler {
 
   private readonly logger = new Logger(DiscordChannelHandler.name);
 
-  constructor(private readonly tokens: DelegationTokenService) {}
+  constructor(private readonly tokens: ServiceTokenClient) {}
 
   canSend(setting: UserChannelSetting | null): boolean {
     if (!setting || !setting.enabled) return false;
@@ -124,10 +124,10 @@ export class DiscordChannelHandler implements ChannelHandler {
   private async fetchFileBytes(
     fileId: string,
   ): Promise<{ bytes: ArrayBuffer; contentType: string; filename: string }> {
-    const token = this.tokens.sign("nexus-files");
+    const { authorization } = await this.tokens.authHeader("nexus-files");
 
     const res = await fetch(`${FILES_URL}/internal/files/${fileId}/stream`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { authorization },
     });
 
     if (!res.ok)

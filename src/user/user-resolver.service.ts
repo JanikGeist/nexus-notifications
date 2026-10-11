@@ -3,22 +3,22 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from "@nestjs/common";
-import { DelegationTokenService } from "@janikgeist/nexus-authz";
+import { ServiceTokenClient } from "@janikgeist/nexus-authz";
 import type { RecipientContext } from "../channels/channel.interface";
 
 @Injectable()
 export class UserResolverService {
-  constructor(private readonly tokens: DelegationTokenService) {}
+  constructor(private readonly tokens: ServiceTokenClient) {}
 
   async resolveById(userId: string): Promise<RecipientContext> {
-    const token = this.tokens.sign("nexus-user");
+    const { authorization } = await this.tokens.authHeader("nexus-user");
     const baseUrl =
       process.env["NEXUS_USER_INTERNAL_URL"] ?? "http://nexus-user-web:80";
 
     const res = await fetch(
       `${baseUrl}/internal/users/${encodeURIComponent(userId)}`,
       {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { authorization },
         signal: AbortSignal.timeout(5000),
       },
     );
@@ -43,14 +43,14 @@ export class UserResolverService {
    * (nexus-user expands it, so ROLE_USER also reaches admins).
    */
   async resolveByRole(role: string): Promise<RecipientContext[]> {
-    const token = this.tokens.sign("nexus-user");
+    const { authorization } = await this.tokens.authHeader("nexus-user");
     const baseUrl =
       process.env["NEXUS_USER_INTERNAL_URL"] ?? "http://nexus-user-web:80";
 
     const res = await fetch(
       `${baseUrl}/internal/users/by-role?roles=${encodeURIComponent(role)}`,
       {
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { authorization },
         signal: AbortSignal.timeout(5000),
       },
     );
