@@ -24,8 +24,8 @@ export const SEND_NOTIFICATION_COMMAND = "notifications.send";
 /**
  * The queued counterpart of `POST /internal/notifications`: the same payload,
  * the same validation and the same service call. The caller is the publisher's
- * broker user, checked against `ALLOWED_CALLERS` like the delegation JWT's
- * `caller` claim (broker user `todos` = caller `nexus-todos`).
+ * broker user, checked against `ALLOWED_CALLERS` like a service token's `azp`
+ * (broker user `todos` = caller `nexus-todos`).
  */
 @Injectable()
 export class NotificationsSendConsumer implements OnModuleInit {
