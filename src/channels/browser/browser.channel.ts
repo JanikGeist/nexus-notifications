@@ -4,6 +4,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import * as webPush from "web-push";
+import { createSafeAgent } from "@janikgeist/nexus-http/safe-fetch";
 import type { UserChannelSetting, WebPushSubscription } from "@prisma/client";
 import type {
   ChannelHandler,
@@ -32,6 +33,11 @@ export class BrowserChannelHandler implements ChannelHandler {
   readonly label = "Browser push";
 
   private readonly logger = new Logger(BrowserChannelHandler.name);
+  /**
+   * Connects only to the public address it resolved and checked, so an
+   * endpoint host can't rebind to an internal address after the check below.
+   */
+  private readonly agent = createSafeAgent("https:");
 
   constructor(private readonly pushEndpoints: PushEndpointValidator) {}
 
@@ -93,6 +99,7 @@ export class BrowserChannelHandler implements ChannelHandler {
               keys: { p256dh: sub.p256dh, auth: sub.auth },
             },
             payload,
+            { agent: this.agent },
           );
         } catch (err) {
           this.logger.error(
