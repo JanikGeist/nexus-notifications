@@ -12,6 +12,8 @@ const FILES_URL = process.env["FILES_URL"] ?? "http://nexus-files:3000";
 /** Discord answers a webhook with a short JSON body; anything longer is only logged. */
 const WEBHOOK_RESPONSE_MAX_BYTES = 64 * 1024;
 const WEBHOOK_TIMEOUT_MS = 10_000;
+/** Discord's API asks every client to identify itself; the safe fetch sends no default. */
+const USER_AGENT = "nexus-notifications (+https://nexusofconstructs.de)";
 
 interface DiscordConfig {
   webhookUrl?: string;
@@ -127,7 +129,7 @@ export class DiscordChannelHandler implements ChannelHandler {
   ): Promise<void> {
     const res = await safeFetch(webhookUrl, {
       method: "POST",
-      headers: { "content-type": contentType },
+      headers: { "content-type": contentType, "user-agent": USER_AGENT },
       body,
       httpsOnly: true,
       maxBytes: WEBHOOK_RESPONSE_MAX_BYTES,

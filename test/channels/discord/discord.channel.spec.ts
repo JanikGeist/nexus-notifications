@@ -137,8 +137,22 @@ describe("DiscordChannelHandler", () => {
       // The photo goes to the webhook as multipart, through the safe fetch.
       const [webhook, options] = safeFetch.mock.calls[0]!;
       expect(webhook).toBe("https://discord.com/api/webhooks/123/abc");
-      expect(options.headers?.["content-type"]).toMatch(
-        /^multipart\/form-data; boundary=/,
+      const contentType = options.headers?.["content-type"] ?? "";
+      const boundary = /^multipart\/form-data; boundary=(.+)$/.exec(
+        contentType,
+      )?.[1];
+      expect(boundary).toBeDefined();
+      // The bytes Discord gets: both parts, framed by the announced boundary.
+      const body = Buffer.from(options.body as Uint8Array).toString("latin1");
+      expect(body.startsWith(`--${boundary}\r\n`)).toBe(true);
+      expect(body.trimEnd().endsWith(`--${boundary}--`)).toBe(true);
+      const payload = /name="payload_json"\r\n\r\n(.*)\r\n/.exec(body)?.[1];
+      expect(JSON.parse(payload ?? "null")).toMatchObject({
+        username: "Nexus",
+        embeds: [{ title: "Alert", image: { url: "attachment://photo" } }],
+      });
+      expect(body).toContain(
+        'name="files[0]"; filename="photo"\r\nContent-Type: image/png\r\n\r\n\x01\x02\x03\r\n',
       );
     });
 
@@ -151,7 +165,10 @@ describe("DiscordChannelHandler", () => {
         expect.objectContaining({
           method: "POST",
           httpsOnly: true,
-          headers: { "content-type": "application/json" },
+          headers: {
+            "content-type": "application/json",
+            "user-agent": expect.stringMatching(/^nexus-notifications/),
+          },
         }),
       );
     });
