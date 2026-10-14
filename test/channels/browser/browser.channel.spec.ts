@@ -1,4 +1,5 @@
 import * as https from "node:https";
+import { BlockedUrlError } from "@janikgeist/nexus-http/safe-fetch";
 import { InternalServerErrorException } from "@nestjs/common";
 import * as webPush from "web-push";
 import { BrowserChannelHandler } from "../../../src/channels/browser/browser.channel";
@@ -128,6 +129,20 @@ describe("BrowserChannelHandler", () => {
         ([, , options]) => options?.agent,
       );
       expect(new Set(agents).size).toBe(1);
+
+      // And it is the safe one: a plain https.Agent would start connecting.
+      const agent = agents[0] as https.Agent;
+      const refused = await new Promise<Error | null>((resolve) => {
+        const socket = agent.createConnection(
+          { host: "10.0.0.1", port: 443 },
+          (err) => resolve(err),
+        );
+        if (socket) {
+          socket.destroy();
+          resolve(null);
+        }
+      });
+      expect(refused).toBeInstanceOf(BlockedUrlError);
     });
 
     it("fails the send instead of skipping when the host doesn't resolve", async () => {
