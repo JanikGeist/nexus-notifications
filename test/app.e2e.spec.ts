@@ -101,6 +101,17 @@ describe("HTTP pipeline (e2e)", () => {
     },
   );
 
+  it.each([{ limit: 101 }, { page: 1001 }])(
+    "400s an unbounded list query %j",
+    async (query) => {
+      await request(app.getHttpServer())
+        .get("/")
+        .query(query)
+        .set(IDENTITY)
+        .expect(400);
+    },
+  );
+
   it("404s an unknown route as a Problem Details body", async () => {
     const res = await request(app.getHttpServer())
       .get("/no/such/route")
