@@ -6,7 +6,7 @@ import {
 import * as crypto from "crypto";
 import * as fs from "fs";
 import * as path from "path";
-import { DelegationTokenService } from "@janikgeist/nexus-authz";
+import { ServiceTokenClient } from "@janikgeist/nexus-authz";
 import * as Handlebars from "handlebars";
 import type { UserChannelSetting } from "@prisma/client";
 import type {
@@ -33,7 +33,7 @@ export class EmailChannelHandler implements ChannelHandler {
   private readonly logger = new Logger(EmailChannelHandler.name);
   private readonly template: HandlebarsTemplateDelegate;
 
-  constructor(private readonly tokens: DelegationTokenService) {
+  constructor(private readonly tokens: ServiceTokenClient) {
     const tplPath = path.join(__dirname, "templates", "notification.hbs");
     const source = fs.readFileSync(tplPath, "utf8");
     this.template = Handlebars.compile(source);
@@ -172,10 +172,10 @@ export class EmailChannelHandler implements ChannelHandler {
   private async fetchFileBytes(
     fileId: string,
   ): Promise<{ bytes: ArrayBuffer; contentType: string; filename: string }> {
-    const token = this.tokens.sign("nexus-files");
+    const { authorization } = await this.tokens.authHeader("nexus-files");
 
     const res = await fetch(`${FILES_URL}/internal/files/${fileId}/stream`, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { authorization },
     });
 
     if (!res.ok)

@@ -6,12 +6,12 @@ import {
   Post,
   UseGuards,
 } from "@nestjs/common";
-import { DelegationGuard } from "@janikgeist/nexus-authz";
+import { ServiceTokenGuard } from "@janikgeist/nexus-authz";
 import { NotificationsService } from "../notifications/notifications.service";
 import { SendNotificationDto } from "../notifications/dto/send-notification.dto";
 
 @Controller("internal/notifications")
-@UseGuards(DelegationGuard)
+@UseGuards(ServiceTokenGuard)
 export class InternalNotificationsController {
   constructor(private readonly notifications: NotificationsService) {}
 
