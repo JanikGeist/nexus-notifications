@@ -1,3 +1,5 @@
+import * as https from "node:https";
+import { BlockedUrlError } from "@janikgeist/nexus-http/safe-fetch";
 import { InternalServerErrorException } from "@nestjs/common";
 import * as webPush from "web-push";
 import { BrowserChannelHandler } from "../../../src/channels/browser/browser.channel";
@@ -110,6 +112,37 @@ describe("BrowserChannelHandler", () => {
         ([sub]) => sub.endpoint,
       );
       expect(endpoints).toEqual(["https://push.a.com", "https://push.b.com"]);
+    });
+
+    /**
+     * The validator's lookup and web-push's connect are two resolutions; the
+     * safe agent makes the connect dial only an address it checked itself, so
+     * an endpoint host rebinding to a private address in between is refused.
+     */
+    it("sends through the SSRF-safe agent", async () => {
+      await handler.send(message, undefined, recipient, null, subs);
+
+      for (const [, , options] of mockedWebPush.sendNotification.mock.calls) {
+        expect(options?.agent).toBeInstanceOf(https.Agent);
+      }
+      const agents = mockedWebPush.sendNotification.mock.calls.map(
+        ([, , options]) => options?.agent,
+      );
+      expect(new Set(agents).size).toBe(1);
+
+      // And it is the safe one: a plain https.Agent would start connecting.
+      const agent = agents[0] as https.Agent;
+      const refused = await new Promise<Error | null>((resolve) => {
+        const socket = agent.createConnection(
+          { host: "10.0.0.1", port: 443 },
+          (err) => resolve(err),
+        );
+        if (socket) {
+          socket.destroy();
+          resolve(null);
+        }
+      });
+      expect(refused).toBeInstanceOf(BlockedUrlError);
     });
 
     it("fails the send instead of skipping when the host doesn't resolve", async () => {

@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-10-18
+
 ### Added
 
 - Published under the Apache License 2.0, with NOTICE, SECURITY.md, CONTRIBUTING.md, a README and this changelog
@@ -25,6 +27,7 @@ All notable changes to this project are documented here. The format is based on
 ### Security
 
 - Every user request is authenticated by verifying the Keycloak access token Traefik passes on (`X-Auth-Request-Access-Token`) against the realm's keys, instead of trusting the forwarded headers
+- Web Push and Discord webhook requests connect only to the public address that was checked, so a host can't switch to an internal address between the check and the request (DNS rebinding); webhook calls are https only and never follow a redirect
 
 ## [1.4.1] - 2026-10-09
 
@@ -126,7 +129,8 @@ All notable changes to this project are documented here. The format is based on
 
 - Initial release
 
-[Unreleased]: https://github.com/JanikGeist/nexus-notifications/compare/v1.4.1...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-notifications/compare/v1.5.0...HEAD
+[1.5.0]: https://github.com/JanikGeist/nexus-notifications/compare/v1.4.1...v1.5.0
 [1.4.1]: https://github.com/JanikGeist/nexus-notifications/compare/v1.4.0...v1.4.1
 [1.4.0]: https://github.com/JanikGeist/nexus-notifications/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/JanikGeist/nexus-notifications/compare/v1.2.0...v1.3.0

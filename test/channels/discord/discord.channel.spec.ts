@@ -1,4 +1,5 @@
 import { fakeServiceTokens } from "@janikgeist/nexus-authz/testing";
+import * as safeFetchModule from "@janikgeist/nexus-http/safe-fetch";
 import { DiscordChannelHandler } from "../../../src/channels/discord/discord.channel";
 import type { ChannelHandler } from "../../../src/channels/channel.interface";
 import type { Prisma, UserChannelSetting } from "@prisma/client";
@@ -15,6 +16,36 @@ function makeSetting(
     config,
     updatedAt: new Date(),
   };
+}
+
+jest.mock("@janikgeist/nexus-http/safe-fetch", () => {
+  const actual = jest.requireActual<typeof safeFetchModule>(
+    "@janikgeist/nexus-http/safe-fetch",
+  );
+  return { ...actual, safeFetch: jest.fn() };
+});
+const safeFetch = safeFetchModule.safeFetch as jest.MockedFunction<
+  typeof safeFetchModule.safeFetch
+>;
+
+function webhookResponse(
+  status = 204,
+  body = "",
+): safeFetchModule.SafeFetchResponse {
+  return {
+    url: "https://discord.com/api/webhooks/123/abc",
+    status,
+    ok: status >= 200 && status < 300,
+    headers: {},
+    contentType: "application/json",
+    body: Buffer.from(body),
+  };
+}
+
+/** The JSON payload of the n-th webhook POST. */
+function postedJson(call = 0): Record<string, unknown> {
+  const options = safeFetch.mock.calls[call]![1];
+  return JSON.parse(options.body as string) as Record<string, unknown>;
 }
 
 const TOKENS = fakeServiceTokens();
@@ -79,16 +110,18 @@ describe("DiscordChannelHandler", () => {
       username: "alice",
     };
 
+    beforeEach(() => {
+      safeFetch.mockReset();
+      safeFetch.mockResolvedValue(webhookResponse());
+    });
+
     it("fetches the photo from nexus-files with a token addressed to it", async () => {
-      const fetchSpy = jest
-        .spyOn(global, "fetch")
-        .mockResolvedValueOnce(
-          new Response(new Uint8Array([1, 2, 3]), {
-            status: 200,
-            headers: { "content-type": "image/png" },
-          }),
-        )
-        .mockResolvedValue({ ok: true } as Response);
+      const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValueOnce(
+        new Response(new Uint8Array([1, 2, 3]), {
+          status: 200,
+          headers: { "content-type": "image/png" },
+        }),
+      );
 
       await handler.send(
         message,
@@ -101,54 +134,58 @@ describe("DiscordChannelHandler", () => {
       const [url, init] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
       expect(String(url)).toMatch(/\/internal\/files\/f-1\/stream$/);
       expect(audienceOf(init)).toBe("nexus-files");
+      // The photo goes to the webhook as multipart, through the safe fetch.
+      const [webhook, options] = safeFetch.mock.calls[0]!;
+      expect(webhook).toBe("https://discord.com/api/webhooks/123/abc");
+      const contentType = options.headers?.["content-type"] ?? "";
+      const boundary = /^multipart\/form-data; boundary=(.+)$/.exec(
+        contentType,
+      )?.[1];
+      expect(boundary).toBeDefined();
+      // The bytes Discord gets: both parts, framed by the announced boundary.
+      const body = Buffer.from(options.body as Uint8Array).toString("latin1");
+      expect(body.startsWith(`--${boundary}\r\n`)).toBe(true);
+      expect(body.trimEnd().endsWith(`--${boundary}--`)).toBe(true);
+      const payload = /name="payload_json"\r\n\r\n(.*)\r\n/.exec(body)?.[1];
+      expect(JSON.parse(payload ?? "null")).toMatchObject({
+        username: "Nexus",
+        embeds: [{ title: "Alert", image: { url: "attachment://photo" } }],
+      });
+      expect(body).toContain(
+        'name="files[0]"; filename="photo"\r\nContent-Type: image/png\r\n\r\n\x01\x02\x03\r\n',
+      );
     });
 
-    it("POSTs to the webhook URL", async () => {
-      const fetchSpy = jest
-        .spyOn(global, "fetch")
-        .mockResolvedValue({ ok: true } as Response);
-
+    /** The URL is user-supplied: never a plain fetch, which would follow it anywhere. */
+    it("POSTs to the webhook URL through the SSRF-safe fetch, https only", async () => {
       await handler.send(message, undefined, recipient, setting, []);
 
-      expect(fetchSpy).toHaveBeenCalledWith(
+      expect(safeFetch).toHaveBeenCalledWith(
         "https://discord.com/api/webhooks/123/abc",
-        expect.objectContaining({ method: "POST" }),
+        expect.objectContaining({
+          method: "POST",
+          httpsOnly: true,
+          headers: {
+            "content-type": "application/json",
+            "user-agent": expect.stringMatching(/^nexus-notifications/),
+          },
+        }),
       );
     });
 
     it('sends username "Nexus" in the payload', async () => {
-      const fetchSpy = jest
-        .spyOn(global, "fetch")
-        .mockResolvedValue({ ok: true } as Response);
-
       await handler.send(message, undefined, recipient, setting, []);
 
-      const [, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
-      const body = JSON.parse(
-        (options as RequestInit).body as string,
-      ) as Record<string, unknown>;
-      expect(body["username"]).toBe("Nexus");
+      expect(postedJson()["username"]).toBe("Nexus");
     });
 
     it("formats default content as bold title + body", async () => {
-      const fetchSpy = jest
-        .spyOn(global, "fetch")
-        .mockResolvedValue({ ok: true } as Response);
-
       await handler.send(message, undefined, recipient, setting, []);
 
-      const [, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
-      const body = JSON.parse(
-        (options as RequestInit).body as string,
-      ) as Record<string, unknown>;
-      expect(body["content"]).toBe("**Alert**\nSomething happened");
+      expect(postedJson()["content"]).toBe("**Alert**\nSomething happened");
     });
 
     it("uses override content when provided", async () => {
-      const fetchSpy = jest
-        .spyOn(global, "fetch")
-        .mockResolvedValue({ ok: true } as Response);
-
       await handler.send(
         message,
         { content: "Custom content" },
@@ -157,52 +194,41 @@ describe("DiscordChannelHandler", () => {
         [],
       );
 
-      const [, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
-      const body = JSON.parse(
-        (options as RequestInit).body as string,
-      ) as Record<string, unknown>;
-      expect(body["content"]).toBe("Custom content");
+      expect(postedJson()["content"]).toBe("Custom content");
     });
 
     it("includes embeds when provided in override", async () => {
-      const fetchSpy = jest
-        .spyOn(global, "fetch")
-        .mockResolvedValue({ ok: true } as Response);
       const embeds = [{ title: "Embed title" }];
 
       await handler.send(message, { embeds }, recipient, setting, []);
 
-      const [, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
-      const body = JSON.parse(
-        (options as RequestInit).body as string,
-      ) as Record<string, unknown>;
-      expect(body["embeds"]).toEqual(embeds);
+      expect(postedJson()["embeds"]).toEqual(embeds);
     });
 
     it("omits embeds field when override has no embeds", async () => {
-      const fetchSpy = jest
-        .spyOn(global, "fetch")
-        .mockResolvedValue({ ok: true } as Response);
-
       await handler.send(message, undefined, recipient, setting, []);
 
-      const [, options] = fetchSpy.mock.calls[0]! as Parameters<typeof fetch>;
-      const body = JSON.parse(
-        (options as RequestInit).body as string,
-      ) as Record<string, unknown>;
-      expect(body).not.toHaveProperty("embeds");
+      expect(postedJson()).not.toHaveProperty("embeds");
     });
 
     it("throws when the webhook returns a non-OK response", async () => {
-      jest.spyOn(global, "fetch").mockResolvedValue({
-        ok: false,
-        status: 400,
-        text: () => Promise.resolve("Bad Request"),
-      } as Response);
+      safeFetch.mockResolvedValue(webhookResponse(400, "Bad Request"));
 
       await expect(
         handler.send(message, undefined, recipient, setting, []),
       ).rejects.toThrow("Discord delivery failed: 400");
+    });
+
+    it("lets a refused webhook address fail the send", async () => {
+      safeFetch.mockRejectedValue(
+        new safeFetchModule.BlockedUrlError(
+          "discord.com resolves to 10.0.0.1, not a public address",
+        ),
+      );
+
+      await expect(
+        handler.send(message, undefined, recipient, setting, []),
+      ).rejects.toBeInstanceOf(safeFetchModule.BlockedUrlError);
     });
 
     it("throws when setting has no webhookUrl", async () => {

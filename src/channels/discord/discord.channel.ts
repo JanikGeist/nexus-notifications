@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ServiceTokenClient } from "@janikgeist/nexus-authz";
+import { safeFetch } from "@janikgeist/nexus-http/safe-fetch";
 import type { UserChannelSetting } from "@prisma/client";
 import type {
   ChannelHandler,
@@ -8,6 +9,11 @@ import type {
 } from "../channel.interface";
 
 const FILES_URL = process.env["FILES_URL"] ?? "http://nexus-files:3000";
+/** Discord answers a webhook with a short JSON body; anything longer is only logged. */
+const WEBHOOK_RESPONSE_MAX_BYTES = 64 * 1024;
+const WEBHOOK_TIMEOUT_MS = 10_000;
+/** Discord's API asks every client to identify itself; the safe fetch sends no default. */
+const USER_AGENT = "nexus-notifications (+https://nexusofconstructs.de)";
 
 interface DiscordConfig {
   webhookUrl?: string;
@@ -71,17 +77,7 @@ export class DiscordChannelHandler implements ChannelHandler {
     };
     if (override?.embeds?.length) body["embeds"] = override.embeds;
 
-    const res = await fetch(webhookUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-
-    if (!res.ok) {
-      const text = await res.text();
-      this.logger.error(`Discord webhook error ${res.status}: ${text}`);
-      throw new Error(`Discord delivery failed: ${res.status}`);
-    }
+    await this.post(webhookUrl, "application/json", JSON.stringify(body));
   }
 
   private async sendWithAttachment(
@@ -112,11 +108,39 @@ export class DiscordChannelHandler implements ChannelHandler {
     form.append("payload_json", payloadJson);
     form.append("files[0]", new Blob([bytes], { type: contentType }), filename);
 
-    const res = await fetch(webhookUrl, { method: "POST", body: form });
+    // Serialised through a Response to get the multipart bytes and boundary.
+    const encoded = new Response(form);
+    await this.post(
+      webhookUrl,
+      encoded.headers.get("content-type") ?? "multipart/form-data",
+      new Uint8Array(await encoded.arrayBuffer()),
+    );
+  }
+
+  /**
+   * The webhook URL is user-supplied: sent through the SSRF-safe fetch, which
+   * only dials a public address (pinned against DNS rebinding) and never
+   * follows a redirect for a POST.
+   */
+  private async post(
+    webhookUrl: string,
+    contentType: string,
+    body: string | Uint8Array,
+  ): Promise<void> {
+    const res = await safeFetch(webhookUrl, {
+      method: "POST",
+      headers: { "content-type": contentType, "user-agent": USER_AGENT },
+      body,
+      httpsOnly: true,
+      maxBytes: WEBHOOK_RESPONSE_MAX_BYTES,
+      onOversize: "truncate",
+      timeoutMs: WEBHOOK_TIMEOUT_MS,
+    });
 
     if (!res.ok) {
-      const text = await res.text();
-      this.logger.error(`Discord webhook error ${res.status}: ${text}`);
+      this.logger.error(
+        `Discord webhook error ${res.status}: ${res.body.toString("utf8")}`,
+      );
       throw new Error(`Discord delivery failed: ${res.status}`);
     }
   }
