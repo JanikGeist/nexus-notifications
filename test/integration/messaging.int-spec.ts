@@ -8,6 +8,7 @@ import {
 import { SEND_NOTIFICATION_COMMAND } from "../../src/internal/notifications-send.consumer";
 import { USER_DELETED } from "../../src/users/user-cleanup.consumer";
 import {
+  ADMIN,
   ALICE,
   BOB,
   eventually,
@@ -149,6 +150,38 @@ describe("messaging (real RabbitMQ)", () => {
       expect(await owned(ALICE)).toEqual([0, 0, 0]);
     });
     expect(await owned(BOB)).toEqual(bobBefore);
+  });
+
+  it("keeps what a deleted user sent to others, without their id", async () => {
+    const title = `from the admin ${randomUUID()}`;
+    await http()
+      .post("/admin/notifications")
+      .set(it_.as(ADMIN))
+      .send({
+        recipientType: "user",
+        recipientUserId: BOB,
+        channels: ["email"],
+        message: { title, body: "x" },
+      })
+      .expect((r) => expect(r.status).toBeLessThan(300));
+    const sent = await it_.prisma.notification.findFirstOrThrow({
+      where: { title },
+    });
+    expect(sent.senderId).toBe(ADMIN);
+
+    await it_.broker.publishAs(
+      "user",
+      EVENTS_EXCHANGE,
+      USER_DELETED,
+      createEnvelope(USER_DELETED, { userId: ADMIN }, "nexus-user"),
+    );
+
+    await eventually(async () => {
+      const row = await it_.prisma.notification.findUniqueOrThrow({
+        where: { id: sent.id },
+      });
+      expect(row.senderId).toBeNull();
+    });
   });
 
   it("parks a malformed user.user.deleted in its dead-letter queue", async () => {

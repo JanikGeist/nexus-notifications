@@ -158,6 +158,25 @@ const OWN: Array<{
 /** Long-lived: covered by the stream test below, not the matrix. */
 const STREAM = ["GET /stream"];
 
+/**
+ * Rows in a stable order, nested includes too: MySQL returns rows without an
+ * ORDER BY in no particular order, so a before/after comparison must not
+ * depend on it.
+ */
+function stable(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value
+      .map(stable)
+      .sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
+  }
+  if (value === null || typeof value !== "object" || value instanceof Date) {
+    return value;
+  }
+  return Object.fromEntries(
+    Object.entries(value).map(([key, inner]) => [key, stable(inner)]),
+  );
+}
+
 describe("owner scoping (real MySQL)", () => {
   let it_: IntegrationApp;
   let alice: Alice;
@@ -174,15 +193,17 @@ describe("owner scoping (real MySQL)", () => {
   }
 
   /** Everything Alice has here, as stored. */
-  const aliceRows = () =>
-    Promise.all([
-      it_.prisma.notification.findMany({
-        where: { recipientId: ALICE },
-        include: { channels: true },
-      }),
-      it_.prisma.userChannelSetting.findMany({ where: { userId: ALICE } }),
-      it_.prisma.webPushSubscription.findMany({ where: { userId: ALICE } }),
-    ]);
+  const aliceRows = async () =>
+    stable(
+      await Promise.all([
+        it_.prisma.notification.findMany({
+          where: { recipientId: ALICE },
+          include: { channels: true },
+        }),
+        it_.prisma.userChannelSetting.findMany({ where: { userId: ALICE } }),
+        it_.prisma.webPushSubscription.findMany({ where: { userId: ALICE } }),
+      ]),
+    );
 
   async function notifyAlice(title: string): Promise<void> {
     await send((it) => it.service("nexus-todos"), "post", {
