@@ -4,7 +4,7 @@ import {
   MessageConsumers,
   PoisonMessageError,
 } from "@janikgeist/nexus-messaging";
-import { PrismaService } from "../prisma/prisma.service";
+import type { Prisma } from "@prisma/client";
 
 /** Published by nexus-user after an admin deleted a user. */
 export const USER_DELETED = "user.user.deleted";
@@ -22,18 +22,15 @@ export interface UserDeleted {
 export class UserCleanupConsumer implements OnModuleInit {
   private readonly logger = new Logger(UserCleanupConsumer.name);
 
-  constructor(
-    private readonly consumers: MessageConsumers,
-    private readonly prisma: PrismaService,
-  ) {}
+  constructor(private readonly consumers: MessageConsumers) {}
 
   async onModuleInit(): Promise<void> {
-    await this.consumers.register<UserDeleted>({
+    await this.consumers.register<UserDeleted, Prisma.TransactionClient>({
       purpose: "user-cleanup",
       bindings: [{ exchange: EVENTS_EXCHANGE, routingKey: USER_DELETED }],
       validate: toUserDeleted,
-      handle: async ({ data }) => {
-        const removed = await this.removeUser(data.userId);
+      handle: async ({ data, tx }) => {
+        const removed = await this.removeUser(tx, data.userId);
         this.logger.log(
           `user ${data.userId} deleted: removed ${removed.notifications} notification(s), ${removed.settings} setting(s), ${removed.subscriptions} push subscription(s)`,
         );
@@ -41,32 +38,36 @@ export class UserCleanupConsumer implements OnModuleInit {
     });
   }
 
-  /** Idempotent: a second run finds nothing. Channels and deliveries cascade. */
-  removeUser(userId: string): Promise<{
+  /**
+   * Runs in the message's transaction, so the rows and the processed-message
+   * record go together. Channels and deliveries cascade.
+   */
+  async removeUser(
+    tx: Prisma.TransactionClient,
+    userId: string,
+  ): Promise<{
     notifications: number;
     settings: number;
     subscriptions: number;
   }> {
-    return this.prisma.$transaction(async (tx) => {
-      const notifications = await tx.notification.deleteMany({
-        where: { recipientId: userId },
-      });
-      await tx.notification.updateMany({
-        where: { senderId: userId },
-        data: { senderId: null },
-      });
-      const settings = await tx.userChannelSetting.deleteMany({
-        where: { userId },
-      });
-      const subscriptions = await tx.webPushSubscription.deleteMany({
-        where: { userId },
-      });
-      return {
-        notifications: notifications.count,
-        settings: settings.count,
-        subscriptions: subscriptions.count,
-      };
+    const notifications = await tx.notification.deleteMany({
+      where: { recipientId: userId },
     });
+    await tx.notification.updateMany({
+      where: { senderId: userId },
+      data: { senderId: null },
+    });
+    const settings = await tx.userChannelSetting.deleteMany({
+      where: { userId },
+    });
+    const subscriptions = await tx.webPushSubscription.deleteMany({
+      where: { userId },
+    });
+    return {
+      notifications: notifications.count,
+      settings: settings.count,
+      subscriptions: subscriptions.count,
+    };
   }
 }
 

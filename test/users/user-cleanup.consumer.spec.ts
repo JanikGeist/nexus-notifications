@@ -5,7 +5,7 @@ import type {
   ReceivedMessage,
 } from "@janikgeist/nexus-messaging";
 import { PoisonMessageError } from "@janikgeist/nexus-messaging";
-import type { PrismaService } from "../../src/prisma/prisma.service";
+import type { Prisma } from "@prisma/client";
 import {
   UserCleanupConsumer,
   toUserDeleted,
@@ -13,26 +13,25 @@ import {
 } from "../../src/users/user-cleanup.consumer";
 
 describe("UserCleanupConsumer", () => {
-  let prisma: DeepMockProxy<PrismaService>;
-  let definition: ConsumerDefinition<UserDeleted>;
+  let tx: DeepMockProxy<Prisma.TransactionClient>;
+  let definition: ConsumerDefinition<UserDeleted, Prisma.TransactionClient>;
 
   beforeEach(async () => {
-    prisma = mockDeep<PrismaService>();
-    prisma.$transaction.mockImplementation(((fn: (tx: unknown) => unknown) =>
-      fn(prisma)) as never);
-    prisma.notification.deleteMany.mockResolvedValue({ count: 4 });
-    prisma.notification.updateMany.mockResolvedValue({ count: 1 });
-    prisma.userChannelSetting.deleteMany.mockResolvedValue({ count: 2 });
-    prisma.webPushSubscription.deleteMany.mockResolvedValue({ count: 1 });
+    tx = mockDeep<Prisma.TransactionClient>();
+    tx.notification.deleteMany.mockResolvedValue({ count: 4 });
+    tx.notification.updateMany.mockResolvedValue({ count: 1 });
+    tx.userChannelSetting.deleteMany.mockResolvedValue({ count: 2 });
+    tx.webPushSubscription.deleteMany.mockResolvedValue({ count: 1 });
     const consumers = {
-      register: jest.fn(async (d: ConsumerDefinition<UserDeleted>) => {
-        definition = d;
-      }),
+      register: jest.fn(
+        async (
+          d: ConsumerDefinition<UserDeleted, Prisma.TransactionClient>,
+        ) => {
+          definition = d;
+        },
+      ),
     } as unknown as MessageConsumers;
-    await new UserCleanupConsumer(
-      consumers,
-      prisma as unknown as PrismaService,
-    ).onModuleInit();
+    await new UserCleanupConsumer(consumers).onModuleInit();
   });
 
   it("consumes user.user.deleted on notifications.user-cleanup", () => {
@@ -45,15 +44,16 @@ describe("UserCleanupConsumer", () => {
   it("deletes the user's notifications, settings and push subscriptions", async () => {
     await definition.handle({
       data: { userId: "sub-1" },
-    } as ReceivedMessage<UserDeleted>);
+      tx: tx as Prisma.TransactionClient,
+    } as ReceivedMessage<UserDeleted, Prisma.TransactionClient>);
 
-    expect(prisma.notification.deleteMany).toHaveBeenCalledWith({
+    expect(tx.notification.deleteMany).toHaveBeenCalledWith({
       where: { recipientId: "sub-1" },
     });
-    expect(prisma.userChannelSetting.deleteMany).toHaveBeenCalledWith({
+    expect(tx.userChannelSetting.deleteMany).toHaveBeenCalledWith({
       where: { userId: "sub-1" },
     });
-    expect(prisma.webPushSubscription.deleteMany).toHaveBeenCalledWith({
+    expect(tx.webPushSubscription.deleteMany).toHaveBeenCalledWith({
       where: { userId: "sub-1" },
     });
   });
@@ -61,9 +61,10 @@ describe("UserCleanupConsumer", () => {
   it("keeps notifications they sent to others, without a sender", async () => {
     await definition.handle({
       data: { userId: "sub-1" },
-    } as ReceivedMessage<UserDeleted>);
+      tx: tx as Prisma.TransactionClient,
+    } as ReceivedMessage<UserDeleted, Prisma.TransactionClient>);
 
-    expect(prisma.notification.updateMany).toHaveBeenCalledWith({
+    expect(tx.notification.updateMany).toHaveBeenCalledWith({
       where: { senderId: "sub-1" },
       data: { senderId: null },
     });
