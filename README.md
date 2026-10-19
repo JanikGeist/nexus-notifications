@@ -79,8 +79,25 @@ npm ci
 npm run lint:check && npm run typecheck && npm run format:check && npm test
 ```
 
-The same checks run in CI on every pull request. The tests need no database,
+The same checks run in CI on every pull request. These tests need no database,
 broker or mail provider.
+
+```bash
+npm run test:integration
+```
+
+The integration suites in `test/integration` need Docker: they start MySQL and
+RabbitMQ (the production images) with
+[`@janikgeist/nexus-testing`](https://github.com/JanikGeist/nexus-packages/tree/main/packages/testing)
+and run the real app against them. The delivery channels record what they would
+send, and nexus-user's recipient lookup is a stand-in. They check that every
+route refuses another user's notifications, channel settings and push
+subscriptions and never shows them (a new route without an entry in
+`ownership.int-spec.ts` fails), that the event stream only carries the caller's
+own notifications, that the migrations apply as a production service user and
+match `schema.prisma`, and the messaging paths: `notifications.send` from an
+allowed service, a parked command from any other, and the user cleanup. CI runs
+them in their own job.
 
 ## Configuration
 
