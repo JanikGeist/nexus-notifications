@@ -3,3 +3,6 @@ dist/
 .env
 .env.local
 coverage/
+
+# Release state on the VPS (nexus-infra scripts/release.sh)
+.release/
