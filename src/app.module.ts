@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { ScheduleModule } from "@nestjs/schedule";
 import { PrismaModule } from "./prisma/prisma.module";
+import type { Prisma } from "@prisma/client";
 import { PrismaService } from "./prisma/prisma.service";
 import { AuthzModule } from "@janikgeist/nexus-authz";
 import {
@@ -31,7 +32,7 @@ import { UserCleanupConsumer } from "./users/user-cleanup.consumer";
       idempotency: {
         inject: [PrismaService],
         useFactory: (prisma: PrismaService) =>
-          prismaIdempotencyStore(() => prisma.processedMessage),
+          prismaIdempotencyStore<Prisma.TransactionClient>(prisma),
       },
     }),
     StreamModule,

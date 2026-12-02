@@ -46,6 +46,10 @@ export class NotificationsSendConsumer implements OnModuleInit {
         { exchange: COMMANDS_EXCHANGE, routingKey: SEND_NOTIFICATION_COMMAND },
       ],
       validate: toSendNotificationDto,
+      // Deliberately not written through the message's `tx`: the channel
+      // dispatcher records deliveries on its own connection, which would wait
+      // on a notification row this transaction hasn't committed. Pushes leave
+      // the house anyway, so a send stays at least once.
       handle: async ({ data, caller }) => {
         if (!this.allowedCallers.has(`nexus-${caller}`)) {
           throw new PoisonMessageError(
