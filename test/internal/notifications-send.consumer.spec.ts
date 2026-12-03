@@ -120,6 +120,7 @@ describe("toSendNotificationDto", () => {
       "message.title",
     ],
     ["an unknown field", { ...PAYLOAD, sender: "x" }, "sender"],
+    ["a missing message", { ...PAYLOAD, message: undefined }, "message"],
     [
       "more than 100 recipients",
       {

@@ -2,6 +2,7 @@ import {
   ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsDefined,
   IsIn,
   IsInt,
   IsObject,
@@ -50,6 +51,7 @@ export class SendNotificationDto {
   @IsString({ each: true })
   channels!: string[];
 
+  @IsDefined()
   @ValidateNested()
   @Type(() => NotificationMessageDto)
   message!: NotificationMessageDto;
