@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The format is based on
 - The nightly purge of expired notifications deletes in chunks of 1,000
 - **Breaking:** `recipientUserIds` takes at most 100 users (`400` over HTTP, parked on the queue); duplicate ids are notified once
 - The expiry purge, the per-channel rate limit and the user cleanup use indexes instead of scanning all notifications; three redundant indexes are dropped
+- Container memory limit lowered from 256 to 192 MiB, with the V8 heap capped at 144 MiB (`NODE_OPTIONS`), and the connection pool set explicitly (`connection_limit=3`, `pool_timeout=10` in the `DATABASE_URL` of `.env.example`) so it no longer depends on the host's CPU count
 
 ### Fixed
 
