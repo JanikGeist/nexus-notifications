@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format is based on
 - Web Push counts as sent when any of the user's devices accepted it; one failing device no longer fails the delivery
 - The nightly purge of expired notifications deletes in chunks of 1,000
 - **Breaking:** `recipientUserIds` takes at most 100 users (`400` over HTTP, parked on the queue); duplicate ids are notified once
+- The expiry purge, the per-channel rate limit and the user cleanup use indexes instead of scanning all notifications; three redundant indexes are dropped
 
 ### Fixed
 
