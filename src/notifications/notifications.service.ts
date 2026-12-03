@@ -11,6 +11,7 @@ type NotificationWithChannels = Prisma.NotificationGetPayload<{
   include: { channels: true };
 }>;
 import { ChannelDispatcherService } from "../channels/channel-dispatcher.service";
+import { RealtimePublisher } from "../live/realtime.publisher";
 import { UserResolverService } from "../user/user-resolver.service";
 import type { RecipientContext } from "../channels/channel.interface";
 import type { SendNotificationDto } from "./dto/send-notification.dto";
@@ -22,6 +23,7 @@ export class NotificationsService {
     private readonly prisma: PrismaService,
     private readonly dispatcher: ChannelDispatcherService,
     private readonly userResolver: UserResolverService,
+    private readonly live: RealtimePublisher,
   ) {}
 
   async send(dto: SendNotificationDto, senderId: string | null): Promise<void> {
@@ -57,6 +59,8 @@ export class NotificationsService {
             },
             include: { channels: true },
           });
+
+        await this.live.created(notification);
 
         await this.dispatcher.dispatch(
           notification,
@@ -107,6 +111,7 @@ export class NotificationsService {
       where: { id, recipientId: userId, deletedAt: null },
       data: { readAt: new Date() },
     });
+    await this.live.read(userId, [id], n.readAt);
     return n;
   }
 
@@ -115,21 +120,26 @@ export class NotificationsService {
       where: { id, recipientId: userId, deletedAt: null },
       data: { readAt: null },
     });
+    await this.live.read(userId, [id], null);
     return n;
   }
 
   async markAllRead(userId: string): Promise<void> {
+    const readAt = new Date();
     await this.prisma.notification.updateMany({
       where: { recipientId: userId, readAt: null, deletedAt: null },
-      data: { readAt: new Date() },
+      data: { readAt },
     });
+    await this.live.read(userId, null, readAt);
   }
 
   async bulkMarkRead(ids: string[], userId: string): Promise<void> {
+    const readAt = new Date();
     await this.prisma.notification.updateMany({
       where: { id: { in: ids }, recipientId: userId, deletedAt: null },
-      data: { readAt: new Date() },
+      data: { readAt },
     });
+    await this.live.read(userId, ids, readAt);
   }
 
   async bulkMarkUnread(ids: string[], userId: string): Promise<void> {
@@ -137,6 +147,7 @@ export class NotificationsService {
       where: { id: { in: ids }, recipientId: userId, deletedAt: null },
       data: { readAt: null },
     });
+    await this.live.read(userId, ids, null);
   }
 
   async bulkDelete(ids: string[], userId: string): Promise<void> {
@@ -144,6 +155,7 @@ export class NotificationsService {
       where: { id: { in: ids }, recipientId: userId, deletedAt: null },
       data: { deletedAt: new Date() },
     });
+    await this.live.deleted(userId, ids);
   }
 
   async softDelete(id: string, userId: string): Promise<void> {
@@ -151,6 +163,7 @@ export class NotificationsService {
       where: { id, recipientId: userId, deletedAt: null },
       data: { deletedAt: new Date() },
     });
+    await this.live.deleted(userId, [id]);
   }
 
   async countUnread(userId: string): Promise<number> {

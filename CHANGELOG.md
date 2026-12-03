@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+### Added
+
+- New, read, unread and deleted notifications are published to the user's live stream (nexus-realtime topic `notifications:<user>`), so the bell in every open tab updates at once; the old per-service stream stays for one more release
+
 ## [1.6.0] - 2026-12-02
 
 ### Changed

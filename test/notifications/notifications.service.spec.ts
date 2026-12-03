@@ -4,6 +4,7 @@ import type { Prisma } from "@prisma/client";
 import { NotificationsService } from "../../src/notifications/notifications.service";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { ChannelDispatcherService } from "../../src/channels/channel-dispatcher.service";
+import { RealtimePublisher } from "../../src/live/realtime.publisher";
 import { UserResolverService } from "../../src/user/user-resolver.service";
 import type { RecipientContext } from "../../src/channels/channel.interface";
 
@@ -40,6 +41,7 @@ describe("NotificationsService", () => {
   let prisma: DeepMockProxy<PrismaService>;
   let dispatcher: jest.Mocked<ChannelDispatcherService>;
   let userResolver: jest.Mocked<UserResolverService>;
+  let live: jest.Mocked<RealtimePublisher>;
   const originalEnv = process.env;
 
   beforeEach(() => {
@@ -53,7 +55,12 @@ describe("NotificationsService", () => {
       resolveByRole: jest.fn(),
       resolveByIds: jest.fn(),
     } as unknown as jest.Mocked<UserResolverService>;
-    service = new NotificationsService(prisma, dispatcher, userResolver);
+    live = {
+      created: jest.fn().mockResolvedValue(undefined),
+      read: jest.fn().mockResolvedValue(undefined),
+      deleted: jest.fn().mockResolvedValue(undefined),
+    } as unknown as jest.Mocked<RealtimePublisher>;
+    service = new NotificationsService(prisma, dispatcher, userResolver, live);
 
     prisma.notification.create.mockResolvedValue(makeStoredNotification());
   });
@@ -444,6 +451,56 @@ describe("NotificationsService", () => {
       const result = await service.markRead("notif-1", "u-1");
 
       expect(result).not.toHaveProperty("payload");
+    });
+  });
+
+  describe("live updates", () => {
+    it("publishes a created notification to the recipient after the write", async () => {
+      userResolver.resolveById.mockResolvedValue(RECIPIENT);
+
+      await service.send(
+        {
+          recipientType: "user",
+          recipientUserId: "u-1",
+          channels: ["email"],
+          message: { title: "Hello", body: "World" },
+        },
+        null,
+      );
+
+      expect(live.created).toHaveBeenCalledWith(
+        expect.objectContaining({ id: "notif-1", recipientId: "u-1" }),
+      );
+    });
+
+    it("publishes read, unread and delete changes for the user's own ids", async () => {
+      prisma.notification.update.mockResolvedValue(makeStoredNotification());
+      prisma.notification.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.markRead("notif-1", "u-1");
+      await service.markUnread("notif-1", "u-1");
+      await service.bulkMarkRead(["notif-1"], "u-1");
+      await service.markAllRead("u-1");
+      await service.softDelete("notif-1", "u-1");
+      await service.bulkDelete(["notif-1", "notif-2"], "u-1");
+
+      expect(live.read).toHaveBeenCalledWith("u-1", ["notif-1"], null);
+      expect(live.read).toHaveBeenCalledWith(
+        "u-1",
+        ["notif-1"],
+        expect.any(Date),
+      );
+      expect(live.read).toHaveBeenCalledWith("u-1", null, expect.any(Date));
+      expect(live.deleted).toHaveBeenCalledWith("u-1", ["notif-1"]);
+      expect(live.deleted).toHaveBeenCalledWith("u-1", ["notif-1", "notif-2"]);
+    });
+
+    it("publishes nothing when the write itself failed", async () => {
+      prisma.notification.update.mockRejectedValue(new Error("not found"));
+
+      await expect(service.softDelete("x", "u-1")).rejects.toThrow();
+
+      expect(live.deleted).not.toHaveBeenCalled();
     });
   });
 
