@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-03
+
 ### Added
 
 - New, read, unread and deleted notifications are published to the user's live stream (nexus-realtime topic `notifications:<user>`), so the bell in every open tab updates at once; the old per-service stream stays for one more release
@@ -161,7 +163,8 @@ All notable changes to this project are documented here. The format is based on
 
 - Initial release
 
-[Unreleased]: https://github.com/JanikGeist/nexus-notifications/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/JanikGeist/nexus-notifications/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/JanikGeist/nexus-notifications/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/JanikGeist/nexus-notifications/compare/v1.5.1...v1.6.0
 [1.5.1]: https://github.com/JanikGeist/nexus-notifications/compare/v1.5.0...v1.5.1
 [1.5.0]: https://github.com/JanikGeist/nexus-notifications/compare/v1.4.1...v1.5.0
