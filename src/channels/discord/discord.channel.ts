@@ -2,16 +2,16 @@ import { Injectable, Logger } from "@nestjs/common";
 import { ServiceTokenClient } from "@janikgeist/nexus-authz";
 import { safeFetch } from "@janikgeist/nexus-http/safe-fetch";
 import type { UserChannelSetting } from "@prisma/client";
-import type {
-  ChannelHandler,
-  ChannelMessage,
-  RecipientContext,
+import {
+  DELIVERY_TIMEOUT_MS,
+  type ChannelHandler,
+  type ChannelMessage,
+  type RecipientContext,
 } from "../channel.interface";
 
 const FILES_URL = process.env["FILES_URL"] ?? "http://nexus-files:3000";
 /** Discord answers a webhook with a short JSON body; anything longer is only logged. */
 const WEBHOOK_RESPONSE_MAX_BYTES = 64 * 1024;
-const WEBHOOK_TIMEOUT_MS = 10_000;
 /** Discord's API asks every client to identify itself; the safe fetch sends no default. */
 const USER_AGENT = "nexus-notifications (+https://nexusofconstructs.de)";
 
@@ -134,7 +134,7 @@ export class DiscordChannelHandler implements ChannelHandler {
       httpsOnly: true,
       maxBytes: WEBHOOK_RESPONSE_MAX_BYTES,
       onOversize: "truncate",
-      timeoutMs: WEBHOOK_TIMEOUT_MS,
+      timeoutMs: DELIVERY_TIMEOUT_MS,
     });
 
     if (!res.ok) {
@@ -152,6 +152,7 @@ export class DiscordChannelHandler implements ChannelHandler {
 
     const res = await fetch(`${FILES_URL}/internal/files/${fileId}/stream`, {
       headers: { authorization },
+      signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS),
     });
 
     if (!res.ok)

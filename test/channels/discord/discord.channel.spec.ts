@@ -156,6 +156,28 @@ describe("DiscordChannelHandler", () => {
       );
     });
 
+    it("bounds the photo fetch and the webhook call with a 10 s timeout", async () => {
+      const fetchSpy = jest.spyOn(global, "fetch").mockResolvedValueOnce(
+        new Response(new Uint8Array([1, 2, 3]), {
+          status: 200,
+          headers: { "content-type": "image/png" },
+        }),
+      );
+      const timeout = jest.spyOn(AbortSignal, "timeout");
+
+      await handler.send(
+        message,
+        { photoFileId: "f-1" },
+        recipient,
+        setting,
+        [],
+      );
+
+      expect(fetchSpy.mock.calls[0]![1]?.signal).toBeInstanceOf(AbortSignal);
+      expect(timeout).toHaveBeenCalledWith(10_000);
+      expect(safeFetch.mock.calls[0]![1].timeoutMs).toBe(10_000);
+    });
+
     /** The URL is user-supplied: never a plain fetch, which would follow it anywhere. */
     it("POSTs to the webhook URL through the SSRF-safe fetch, https only", async () => {
       await handler.send(message, undefined, recipient, setting, []);

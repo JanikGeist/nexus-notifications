@@ -1,5 +1,7 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
-import type { Prisma } from "@prisma/client";
+import { BadRequestException, Injectable, Logger } from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+import { mapWithLimit } from "../common/map-with-limit";
+import { notificationIdFor } from "./notification-id";
 
 type PublicNotification = Omit<
   Prisma.NotificationGetPayload<object>,
@@ -17,8 +19,21 @@ import type { RecipientContext } from "../channels/channel.interface";
 import type { SendNotificationDto } from "./dto/send-notification.dto";
 import type { ListNotificationsDto } from "./dto/list-notifications.dto";
 
+/** Recipients stored and dispatched at once per send. */
+const RECIPIENT_CONCURRENCY = 5;
+
+export interface SendOptions {
+  /**
+   * The queued message this send comes from. Makes the send idempotent per
+   * recipient: a redelivery skips recipients an earlier attempt stored.
+   */
+  messageId?: string;
+}
+
 @Injectable()
 export class NotificationsService {
+  private readonly logger = new Logger(NotificationsService.name);
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly dispatcher: ChannelDispatcherService,
@@ -26,7 +41,11 @@ export class NotificationsService {
     private readonly live: RealtimePublisher,
   ) {}
 
-  async send(dto: SendNotificationDto, senderId: string | null): Promise<void> {
+  async send(
+    dto: SendNotificationDto,
+    senderId: string | null,
+    options: SendOptions = {},
+  ): Promise<void> {
     const recipients = await this.resolveRecipients(dto);
     if (recipients.length === 0) return;
 
@@ -40,39 +59,53 @@ export class NotificationsService {
       dto.ttlDays ?? parseInt(process.env["NOTIFICATION_TTL_DAYS"] ?? "30", 10);
     const expiresAt = new Date(Date.now() + ttlDays * 86_400_000);
 
-    await Promise.all(
-      recipients.map(async (recipient) => {
-        const notification: NotificationWithChannels =
-          await this.prisma.notification.create({
-            data: {
-              recipientId: recipient.userId,
-              senderId,
-              title: dto.message.title,
-              body: dto.message.body,
-              payload: (storedOverrides as Prisma.InputJsonValue) ?? undefined,
-              data: (dto.data as Prisma.InputJsonValue) ?? undefined,
-              expiresAt,
-              contextKey: dto.contextKey,
-              channels: {
-                create: dto.channels.map((channel) => ({ channel })),
-              },
+    await mapWithLimit(recipients, RECIPIENT_CONCURRENCY, async (recipient) => {
+      const id =
+        options.messageId !== undefined
+          ? notificationIdFor(options.messageId, recipient.userId)
+          : undefined;
+      let notification: NotificationWithChannels;
+      try {
+        notification = await this.prisma.notification.create({
+          data: {
+            ...(id !== undefined ? { id } : {}),
+            recipientId: recipient.userId,
+            senderId,
+            title: dto.message.title,
+            body: dto.message.body,
+            payload: (storedOverrides as Prisma.InputJsonValue) ?? undefined,
+            data: (dto.data as Prisma.InputJsonValue) ?? undefined,
+            expiresAt,
+            contextKey: dto.contextKey,
+            channels: {
+              create: dto.channels.map((channel) => ({ channel })),
             },
-            include: { channels: true },
-          });
-
-        await this.live.created(notification);
-
-        await this.dispatcher.dispatch(
-          notification,
-          recipient,
-          {
-            contextKey: dto.contextKey ?? null,
-            channelRateLimits: dto.channelRateLimits ?? null,
           },
-          transient,
-        );
-      }),
-    );
+          include: { channels: true },
+        });
+      } catch (err) {
+        if (id !== undefined && isUniqueViolation(err)) {
+          // Stored (and dispatched) by an earlier delivery of this message.
+          this.logger.debug(
+            `notification ${id} already exists; skipping its recipient`,
+          );
+          return;
+        }
+        throw err;
+      }
+
+      await this.live.created(notification);
+
+      await this.dispatcher.dispatch(
+        notification,
+        recipient,
+        {
+          contextKey: dto.contextKey ?? null,
+          channelRateLimits: dto.channelRateLimits ?? null,
+        },
+        transient,
+      );
+    });
   }
 
   async listForUser(
@@ -196,6 +229,12 @@ export class NotificationsService {
       throw new BadRequestException("recipientUserIds is required");
     return this.userResolver.resolveByIds(dto.recipientUserIds);
   }
+}
+
+function isUniqueViolation(err: unknown): boolean {
+  return (
+    err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002"
+  );
 }
 
 type Overrides = Record<string, Record<string, unknown>>;
