@@ -103,23 +103,24 @@ them in their own job.
 
 Environment variables (see `.env.example`):
 
-| Variable                                                              | Purpose                                                                              |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| `PORT`                                                                | HTTP port (default `3000`)                                                           |
-| `DATABASE_URL`                                                        | MySQL connection string for the `nexus_notifications` schema                         |
-| `OIDC_ISSUER`                                                         | Keycloak realm issuer the access tokens carry                                        |
-| `OIDC_JWKS_URL`                                                       | Where the realm's signing keys are fetched (in-network)                              |
-| `OIDC_CLIENT_SECRET`                                                  | This service's Keycloak client secret, for its calls to nexus-user and nexus-files   |
-| `ALLOWED_CALLERS`                                                     | Services allowed on `/internal/*` and to send `notifications.send`; empty denies all |
-| `AMQP_URL`                                                            | RabbitMQ connection as broker user `notifications`                                   |
-| `NEXUS_USER_INTERNAL_URL`                                             | nexus-user's address in the Docker network                                           |
-| `FILES_URL`                                                           | nexus-files' address, for email attachments (default `http://nexus-files:3000`)      |
-| `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, `MAILGUN_FROM`, `MAILGUN_REGION` | Email delivery (`MAILGUN_REGION=eu` for EU domains)                                  |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`              | Web Push keys and contact                                                            |
-| `NTFY_BASE_URL`, `NTFY_TOKEN`                                         | The ntfy server and a publish token with write access to the `nexus_*` topics        |
-| `UNSUBSCRIBE_SECRET`                                                  | Signs the email unsubscribe links                                                    |
-| `NOTIFICATION_TTL_DAYS`                                               | Days a notification is kept (default `30`)                                           |
-| `PUBLIC_BASE_URL`                                                     | Base URL for links in emails, no trailing slash                                      |
+| Variable                                                              | Purpose                                                                                 |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `PORT`                                                                | HTTP port (default `3000`)                                                              |
+| `DATABASE_URL`                                                        | MySQL connection string for the `nexus_notifications` schema                            |
+| `OIDC_ISSUER`                                                         | Keycloak realm issuer the access tokens carry                                           |
+| `OIDC_JWKS_URL`                                                       | Where the realm's signing keys are fetched (in-network)                                 |
+| `OIDC_CLIENT_SECRET`                                                  | This service's Keycloak client secret, for its calls to nexus-user and nexus-files      |
+| `ALLOWED_CALLERS`                                                     | Services allowed on `/internal/*` and to send `notifications.send`; empty denies all    |
+| `AMQP_URL`                                                            | RabbitMQ connection as broker user `notifications`                                      |
+| `NEXUS_USER_INTERNAL_URL`                                             | nexus-user's address in the Docker network                                              |
+| `REALTIME_URL`                                                        | nexus-realtime's address, for live inbox updates (default `http://nexus-realtime:3000`) |
+| `FILES_URL`                                                           | nexus-files' address, for email attachments (default `http://nexus-files:3000`)         |
+| `MAILGUN_API_KEY`, `MAILGUN_DOMAIN`, `MAILGUN_FROM`, `MAILGUN_REGION` | Email delivery (`MAILGUN_REGION=eu` for EU domains)                                     |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`              | Web Push keys and contact                                                               |
+| `NTFY_BASE_URL`, `NTFY_TOKEN`                                         | The ntfy server and a publish token with write access to the `nexus_*` topics           |
+| `UNSUBSCRIBE_SECRET`                                                  | Signs the email unsubscribe links                                                       |
+| `NOTIFICATION_TTL_DAYS`                                               | Days a notification is kept (default `30`)                                              |
+| `PUBLIC_BASE_URL`                                                     | Base URL for links in emails, no trailing slash                                         |
 
 ## License
 
