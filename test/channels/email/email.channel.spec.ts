@@ -92,6 +92,28 @@ describe("EmailChannelHandler", () => {
       expect(audienceOf(init)).toBe("nexus-files");
     });
 
+    it("bounds every outbound call with a 10 s timeout", async () => {
+      const fetchSpy = jest
+        .spyOn(global, "fetch")
+        .mockResolvedValueOnce(
+          new Response(new Uint8Array([1, 2, 3]), {
+            status: 200,
+            headers: { "content-type": "image/png" },
+          }),
+        )
+        .mockResolvedValue({ ok: true } as Response);
+      const timeout = jest.spyOn(AbortSignal, "timeout");
+
+      await handler.send(message, { photoFileId: "f-1" }, recipient, null, []);
+      await handler.send(message, undefined, recipient, null, []);
+
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
+      for (const [, init] of fetchSpy.mock.calls) {
+        expect(init?.signal).toBeInstanceOf(AbortSignal);
+      }
+      expect(timeout.mock.calls).toEqual([[10_000], [10_000], [10_000]]);
+    });
+
     it("POSTs to the Mailgun messages endpoint", async () => {
       const fetchSpy = jest
         .spyOn(global, "fetch")

@@ -186,5 +186,26 @@ describe("UserResolverService", () => {
       expect(result[0]!.userId).toBe("u-1");
       expect(result[1]!.userId).toBe("u-2");
     });
+
+    it("looks each user up once, so nobody is notified twice", async () => {
+      const fetchSpy = jest.spyOn(global, "fetch").mockImplementation(
+        async (url) =>
+          ({
+            ok: true,
+            status: 200,
+            json: () =>
+              Promise.resolve({
+                id: String(url).split("/").pop(),
+                email: "a@example.com",
+                username: "alice",
+              }),
+          }) as Response,
+      );
+
+      const result = await service.resolveByIds(["u-1", "u-2", "u-1"]);
+
+      expect(result.map((r) => r.userId)).toEqual(["u-1", "u-2"]);
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    });
   });
 });

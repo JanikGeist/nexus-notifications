@@ -1,9 +1,10 @@
 import { Injectable, Logger } from "@nestjs/common";
 import type { UserChannelSetting } from "@prisma/client";
-import type {
-  ChannelHandler,
-  ChannelMessage,
-  RecipientContext,
+import {
+  DELIVERY_TIMEOUT_MS,
+  type ChannelHandler,
+  type ChannelMessage,
+  type RecipientContext,
 } from "../channel.interface";
 
 // Self-hosted ntfy server (Docker DNS name by default) + service publish token.
@@ -154,6 +155,7 @@ export class NtfyChannelHandler implements ChannelHandler {
       method: "POST",
       headers,
       body: JSON.stringify(body),
+      signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS),
     });
 
     if (!res.ok) {
