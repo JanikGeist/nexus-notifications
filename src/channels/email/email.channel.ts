@@ -9,10 +9,11 @@ import * as path from "path";
 import { ServiceTokenClient } from "@janikgeist/nexus-authz";
 import * as Handlebars from "handlebars";
 import type { UserChannelSetting } from "@prisma/client";
-import type {
-  ChannelHandler,
-  ChannelMessage,
-  RecipientContext,
+import {
+  DELIVERY_TIMEOUT_MS,
+  type ChannelHandler,
+  type ChannelMessage,
+  type RecipientContext,
 } from "../channel.interface";
 
 const FILES_URL = process.env["FILES_URL"] ?? "http://nexus-files:3000";
@@ -129,6 +130,7 @@ export class EmailChannelHandler implements ChannelHandler {
         "Content-Type": "application/x-www-form-urlencoded",
       },
       body: body.toString(),
+      signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS),
     });
     if (!res.ok) {
       const err = await res.text();
@@ -161,6 +163,7 @@ export class EmailChannelHandler implements ChannelHandler {
       method: "POST",
       headers: { Authorization: auth },
       body: form,
+      signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS),
     });
     if (!res.ok) {
       const err = await res.text();
@@ -176,6 +179,7 @@ export class EmailChannelHandler implements ChannelHandler {
 
     const res = await fetch(`${FILES_URL}/internal/files/${fileId}/stream`, {
       headers: { authorization },
+      signal: AbortSignal.timeout(DELIVERY_TIMEOUT_MS),
     });
 
     if (!res.ok)

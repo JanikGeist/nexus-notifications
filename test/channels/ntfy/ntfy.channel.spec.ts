@@ -86,6 +86,28 @@ describe("NtfyChannelHandler", () => {
       });
     });
 
+    it("gives up on a server that never answers after 10 s", async () => {
+      const timeout = jest
+        .spyOn(AbortSignal, "timeout")
+        .mockImplementation(() =>
+          AbortSignal.abort(new DOMException("timed out", "TimeoutError")),
+        );
+      // Stands in for a server that accepts the connection and never answers.
+      jest.spyOn(global, "fetch").mockImplementation(
+        (_url, init) =>
+          new Promise((_resolve, reject) => {
+            const signal = init?.signal;
+            if (signal?.aborted) reject(signal.reason);
+            signal?.addEventListener("abort", () => reject(signal.reason));
+          }),
+      );
+
+      await expect(
+        handler.send(message, undefined, recipient, setting, []),
+      ).rejects.toThrow("timed out");
+      expect(timeout).toHaveBeenCalledWith(10_000);
+    });
+
     it("maps override priority, tags and click into the JSON body", async () => {
       const fetchSpy = jest
         .spyOn(global, "fetch")

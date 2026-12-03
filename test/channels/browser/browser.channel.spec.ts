@@ -1,10 +1,12 @@
 import * as https from "node:https";
 import { BlockedUrlError } from "@janikgeist/nexus-http/safe-fetch";
-import { InternalServerErrorException } from "@nestjs/common";
+import { InternalServerErrorException, Logger } from "@nestjs/common";
 import * as webPush from "web-push";
 import { BrowserChannelHandler } from "../../../src/channels/browser/browser.channel";
 import { PushEndpointValidator } from "../../../src/channels/browser/push-endpoint.validator";
 import type { UserChannelSetting, WebPushSubscription } from "@prisma/client";
+import { mockDeep, type DeepMockProxy } from "jest-mock-extended";
+import type { PrismaService } from "../../../src/prisma/prisma.service";
 
 jest.mock("web-push");
 const mockedWebPush = jest.mocked(webPush);
@@ -35,6 +37,7 @@ const originalEnv = process.env;
 
 describe("BrowserChannelHandler", () => {
   let handler: BrowserChannelHandler;
+  let prisma: DeepMockProxy<PrismaService>;
 
   beforeEach(() => {
     process.env = {
@@ -44,8 +47,10 @@ describe("BrowserChannelHandler", () => {
       VAPID_SUBJECT: "mailto:admin@example.com",
     };
     // push.example.com stands in for a real push service on a public address.
+    prisma = mockDeep<PrismaService>();
     handler = new BrowserChannelHandler(
       new PushEndpointValidator(async () => ["93.184.216.34"]),
+      prisma,
     );
     mockedWebPush.sendNotification.mockResolvedValue(
       {} as Awaited<ReturnType<typeof webPush.sendNotification>>,
@@ -150,6 +155,7 @@ describe("BrowserChannelHandler", () => {
         new PushEndpointValidator(async () => {
           throw new Error("EAI_AGAIN");
         }),
+        prisma,
       );
 
       await expect(
@@ -230,16 +236,100 @@ describe("BrowserChannelHandler", () => {
       ).rejects.toThrow(InternalServerErrorException);
     });
 
-    it("re-throws when webPush.sendNotification rejects", async () => {
+    it("fails when every device fails, without the endpoint in the error", async () => {
       mockedWebPush.sendNotification.mockRejectedValue(
-        new Error("Push failed"),
+        new Error("connect to https://push.a.com/secret-path"),
       );
 
+      const sent = handler.send(message, undefined, recipient, null, [
+        { ...makeSub("https://push.a.com"), id: "sub-1" },
+      ]);
+
+      await expect(sent).rejects.toThrow(
+        "Web Push failed for subscription sub-1",
+      );
+      await expect(sent).rejects.not.toThrow("push.a.com");
+    });
+
+    it("counts as sent when one device fails and another takes it", async () => {
+      mockedWebPush.sendNotification
+        .mockRejectedValueOnce(new Error("Push failed"))
+        .mockResolvedValueOnce(
+          {} as Awaited<ReturnType<typeof webPush.sendNotification>>,
+        );
+
       await expect(
-        handler.send(message, undefined, recipient, null, [
-          makeSub("https://push.a.com"),
-        ]),
-      ).rejects.toThrow("Push failed");
+        handler.send(message, undefined, recipient, null, subs),
+      ).resolves.toBeUndefined();
+      expect(mockedWebPush.sendNotification).toHaveBeenCalledTimes(2);
+    });
+
+    it("sends with a 10 s timeout", async () => {
+      await handler.send(message, undefined, recipient, null, subs);
+
+      for (const [, , options] of mockedWebPush.sendNotification.mock.calls) {
+        expect(options?.timeout).toBe(10_000);
+      }
+    });
+
+    it.each([404, 410])(
+      "deletes a subscription the push service answers %i for",
+      async (status) => {
+        mockedWebPush.sendNotification.mockRejectedValueOnce(
+          Object.assign(new Error("Received unexpected response code"), {
+            statusCode: status,
+            endpoint: "https://push.a.com",
+          }),
+        );
+
+        await handler.send(message, undefined, recipient, null, subs);
+
+        expect(prisma.webPushSubscription.deleteMany).toHaveBeenCalledWith({
+          where: { id: "sub-https://push.a.com" },
+        });
+        expect(prisma.webPushSubscription.deleteMany).toHaveBeenCalledTimes(1);
+      },
+    );
+
+    it("keeps a subscription on any other failure", async () => {
+      mockedWebPush.sendNotification.mockRejectedValueOnce(
+        Object.assign(new Error("Received unexpected response code"), {
+          statusCode: 500,
+        }),
+      );
+
+      await handler.send(message, undefined, recipient, null, subs);
+
+      expect(prisma.webPushSubscription.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("logs the subscription id, never the endpoint", async () => {
+      const logged: string[] = [];
+      const error = jest
+        .spyOn(Logger.prototype, "error")
+        .mockImplementation((m: unknown) => void logged.push(String(m)));
+      const warn = jest
+        .spyOn(Logger.prototype, "warn")
+        .mockImplementation((m: unknown) => void logged.push(String(m)));
+      mockedWebPush.sendNotification
+        .mockRejectedValueOnce(
+          Object.assign(new Error("https://push.a.com said no"), {
+            statusCode: 410,
+          }),
+        )
+        .mockRejectedValueOnce(new Error("connect to https://push.b.com"));
+
+      const anonymous = subs.map((sub, i) => ({ ...sub, id: `sub-${i}` }));
+      await handler
+        .send(message, undefined, recipient, null, anonymous)
+        .catch(() => undefined);
+
+      expect(logged.length).toBeGreaterThan(0);
+      for (const line of logged) {
+        expect(line).not.toMatch(/push\.[ab]\.com/);
+      }
+      error.mockRestore();
+      warn.mockRestore();
     });
   });
 });

@@ -30,3 +30,9 @@ export interface ChannelHandler {
 }
 
 export const CHANNEL_HANDLERS = Symbol("CHANNEL_HANDLERS");
+
+/**
+ * The most one outbound call of a channel may take. A channel that never
+ * answers must not hold a queued message (and so the consumer) for longer.
+ */
+export const DELIVERY_TIMEOUT_MS = 10_000;

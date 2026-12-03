@@ -22,6 +22,13 @@ import { SendNotificationDto } from "../notifications/dto/send-notification.dto"
 export const SEND_NOTIFICATION_COMMAND = "notifications.send";
 
 /**
+ * How long a failed send waits before it is tried again. A failed send is
+ * mostly a dependency that is down (nexus-user, the database); retrying at
+ * once would only keep the queue busy with it.
+ */
+export const SEND_RETRY_DELAY_MS = 30_000;
+
+/**
  * The queued counterpart of `POST /internal/notifications`: the same payload,
  * the same validation and the same service call. The caller is the publisher's
  * broker user, checked against `ALLOWED_CALLERS` like a service token's `azp`
@@ -45,19 +52,23 @@ export class NotificationsSendConsumer implements OnModuleInit {
       bindings: [
         { exchange: COMMANDS_EXCHANGE, routingKey: SEND_NOTIFICATION_COMMAND },
       ],
+      retry: { delayMs: SEND_RETRY_DELAY_MS },
       validate: toSendNotificationDto,
       // Deliberately not written through the message's `tx`: the channel
       // dispatcher records deliveries on its own connection, which would wait
-      // on a notification row this transaction hasn't committed. Pushes leave
-      // the house anyway, so a send stays at least once.
-      handle: async ({ data, caller }) => {
+      // on a notification row this transaction hasn't committed. Instead the
+      // send is idempotent per recipient: the notification ids derive from
+      // the message id, so a redelivery skips recipients already stored.
+      handle: async ({ envelope, data, caller }) => {
         if (!this.allowedCallers.has(`nexus-${caller}`)) {
           throw new PoisonMessageError(
             `caller ${caller} may not send notifications`,
           );
         }
         try {
-          await this.notifications.send(data, null);
+          await this.notifications.send(data, null, {
+            messageId: envelope.id,
+          });
         } catch (err) {
           // A 4xx (e.g. an unknown role) fails the same way on every retry.
           if (err instanceof HttpException && err.getStatus() < 500) {

@@ -6,6 +6,7 @@ import {
   EVENTS_EXCHANGE,
 } from "@janikgeist/nexus-messaging";
 import { SEND_NOTIFICATION_COMMAND } from "../../src/internal/notifications-send.consumer";
+import { notificationIdFor } from "../../src/notifications/notification-id";
 import { USER_DELETED } from "../../src/users/user-cleanup.consumer";
 import {
   ADMIN,
@@ -73,6 +74,45 @@ describe("messaging (real RabbitMQ)", () => {
         { channel: "ntfy", userId: ALICE, title },
       ]);
     });
+  });
+
+  it("skips a recipient an earlier delivery of the same message stored", async () => {
+    const title = `fan-out ${randomUUID()}`;
+    const env = createEnvelope(
+      SEND_NOTIFICATION_COMMAND,
+      {
+        recipientType: "users",
+        recipientUserIds: [ALICE, BOB],
+        channels: ["ntfy"],
+        message: { title, body: "x" },
+      },
+      "nexus-todos",
+    );
+    // What an earlier, half-finished delivery of this message left behind.
+    await it_.prisma.notification.create({
+      data: {
+        id: notificationIdFor(env.id, ALICE),
+        recipientId: ALICE,
+        title,
+        body: "x",
+        expiresAt: new Date(Date.now() + 86_400_000),
+      },
+    });
+
+    await it_.broker.publishAs(
+      "todos",
+      COMMANDS_EXCHANGE,
+      SEND_NOTIFICATION_COMMAND,
+      env,
+    );
+
+    await eventually(async () => {
+      expect(
+        it_.deliveries.filter((d) => d.title === title).map((d) => d.userId),
+      ).toEqual([BOB]);
+    });
+    expect(await it_.prisma.notification.count({ where: { title } })).toBe(2);
+    expect(await it_.broker.messageCount("notifications.send.retry")).toBe(0);
   });
 
   it("parks a command from a service outside ALLOWED_CALLERS, and sends nothing", async () => {

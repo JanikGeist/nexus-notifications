@@ -5,6 +5,7 @@ import {
 } from "@nestjs/common";
 import { ServiceTokenClient } from "@janikgeist/nexus-authz";
 import type { RecipientContext } from "../channels/channel.interface";
+import { mapWithLimit } from "../common/map-with-limit";
 
 @Injectable()
 export class UserResolverService {
@@ -73,7 +74,13 @@ export class UserResolverService {
     }));
   }
 
+  /** Each user once, in the order given, with at most 5 lookups at a time. */
   async resolveByIds(userIds: string[]): Promise<RecipientContext[]> {
-    return Promise.all(userIds.map((id) => this.resolveById(id)));
+    const unique = [...new Set(userIds)];
+    const resolved = new Map<string, RecipientContext>();
+    await mapWithLimit(unique, 5, async (id) => {
+      resolved.set(id, await this.resolveById(id));
+    });
+    return unique.map((id) => resolved.get(id) as RecipientContext);
   }
 }
