@@ -8,7 +8,18 @@ All notable changes to this project are documented here. The format is based on
 
 ### Changed
 
+- Every outbound delivery call (Mailgun, ntfy, Web Push, Discord, photo fetches from nexus-files) gives up after 10 seconds, so a channel that never answers can't hold up other notifications
+- A failed queued send is retried after 30 seconds instead of at once, and a redelivered send no longer notifies recipients it already reached
+- Web Push counts as sent when any of the user's devices accepted it; one failing device no longer fails the delivery
+- The nightly purge of expired notifications deletes in chunks of 1,000
+- **Breaking:** `recipientUserIds` takes at most 100 users (`400` over HTTP, parked on the queue); duplicate ids are notified once
+- The expiry purge, the per-channel rate limit and the user cleanup use indexes instead of scanning all notifications; three redundant indexes are dropped
 - Container memory limit lowered from 256 to 192 MiB, with the V8 heap capped at 144 MiB (`NODE_OPTIONS`), and the connection pool set explicitly (`connection_limit=3`, `pool_timeout=10` in the `DATABASE_URL` of `.env.example`) so it no longer depends on the host's CPU count
+
+### Fixed
+
+- Push subscriptions the push service reports as gone (404/410) are deleted instead of being retried forever
+- Web Push failure logs name the subscription id instead of the endpoint URL
 
 ## [1.6.0] - 2026-12-02
 

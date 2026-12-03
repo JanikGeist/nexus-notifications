@@ -1,6 +1,8 @@
 import {
+  ArrayMaxSize,
   ArrayMinSize,
   IsArray,
+  IsDefined,
   IsIn,
   IsInt,
   IsObject,
@@ -13,6 +15,8 @@ import {
   ValidateNested,
 } from "class-validator";
 import { Type } from "class-transformer";
+
+export const MAX_RECIPIENT_USER_IDS = 100;
 
 export class NotificationMessageDto {
   @IsString()
@@ -35,8 +39,10 @@ export class SendNotificationDto {
   @IsString()
   recipientRole?: string;
 
+  /** At most `MAX_RECIPIENT_USER_IDS`; a bigger audience is a role. */
   @IsOptional()
   @IsArray()
+  @ArrayMaxSize(MAX_RECIPIENT_USER_IDS)
   @IsUUID("4", { each: true })
   recipientUserIds?: string[];
 
@@ -45,6 +51,7 @@ export class SendNotificationDto {
   @IsString({ each: true })
   channels!: string[];
 
+  @IsDefined()
   @ValidateNested()
   @Type(() => NotificationMessageDto)
   message!: NotificationMessageDto;

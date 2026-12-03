@@ -6,10 +6,12 @@ import {
 import * as webPush from "web-push";
 import { createSafeAgent } from "@janikgeist/nexus-http/safe-fetch";
 import type { UserChannelSetting, WebPushSubscription } from "@prisma/client";
-import type {
-  ChannelHandler,
-  ChannelMessage,
-  RecipientContext,
+import { PrismaService } from "../../prisma/prisma.service";
+import {
+  DELIVERY_TIMEOUT_MS,
+  type ChannelHandler,
+  type ChannelMessage,
+  type RecipientContext,
 } from "../channel.interface";
 import {
   PushEndpointValidator,
@@ -23,6 +25,9 @@ interface BrowserOverride {
   /** Page opened when the notification is clicked: a path on the web app, e.g. `/ai/approvals/<id>`. */
   url?: string;
 }
+
+/** Push services answer these for a subscription that is gone for good. */
+const GONE_STATUSES = new Set([404, 410]);
 
 /** Only paths on the app's own origin: a push must never send the user somewhere else. */
 const SAME_SITE_PATH = /^\/(?!\/)[^\s\\]*$/;
@@ -39,7 +44,10 @@ export class BrowserChannelHandler implements ChannelHandler {
    */
   private readonly agent = createSafeAgent("https:");
 
-  constructor(private readonly pushEndpoints: PushEndpointValidator) {}
+  constructor(
+    private readonly pushEndpoints: PushEndpointValidator,
+    private readonly prisma: PrismaService,
+  ) {}
 
   canSend(
     setting: UserChannelSetting | null,
@@ -75,39 +83,86 @@ export class BrowserChannelHandler implements ChannelHandler {
       ...(typeof url === "string" && SAME_SITE_PATH.test(url) ? { url } : {}),
     });
 
-    await Promise.all(
-      subscriptions.map(async (sub) => {
-        // Checked again before every send: subscriptions stored before the
-        // registration check existed, or a host that now resolves elsewhere.
-        const problem = await this.pushEndpoints.problem(sub.endpoint);
-        if (problem === UNRESOLVED_PUSH_HOST) {
-          this.logger.error(
-            `Web Push failed for subscription ${sub.id}: ${problem}`,
-          );
-          throw new Error(problem);
-        }
-        if (problem) {
-          this.logger.warn(
-            `Web Push skipped for subscription ${sub.id}: ${problem}`,
-          );
-          return;
-        }
-        try {
-          await webPush.sendNotification(
-            {
-              endpoint: sub.endpoint,
-              keys: { p256dh: sub.p256dh, auth: sub.auth },
-            },
-            payload,
-            { agent: this.agent },
-          );
-        } catch (err) {
-          this.logger.error(
-            `Web Push failed for endpoint ${sub.endpoint}: ${String(err)}`,
-          );
-          throw err;
-        }
-      }),
+    // One device failing must not fail the others: the delivery counts as
+    // sent once any device took it. Logs name the subscription id, never the
+    // endpoint (a capability URL).
+    const results = await Promise.allSettled(
+      subscriptions.map((sub) => this.sendTo(sub, payload)),
     );
+    const sent = results.some(
+      (r) => r.status === "fulfilled" && r.value === "sent",
+    );
+    const failure = results.find((r) => r.status === "rejected");
+    if (!sent && failure !== undefined) {
+      // Errors from sendTo name the subscription id, never its endpoint.
+      throw failure.reason;
+    }
   }
+
+  private async sendTo(
+    sub: WebPushSubscription,
+    payload: string,
+  ): Promise<"sent" | "skipped"> {
+    // Checked again before every send: subscriptions stored before the
+    // registration check existed, or a host that now resolves elsewhere.
+    const problem = await this.pushEndpoints.problem(sub.endpoint);
+    if (problem === UNRESOLVED_PUSH_HOST) {
+      this.logger.error(
+        `Web Push failed for subscription ${sub.id}: ${problem}`,
+      );
+      throw new Error(problem);
+    }
+    if (problem) {
+      this.logger.warn(
+        `Web Push skipped for subscription ${sub.id}: ${problem}`,
+      );
+      return "skipped";
+    }
+    try {
+      await webPush.sendNotification(
+        {
+          endpoint: sub.endpoint,
+          keys: { p256dh: sub.p256dh, auth: sub.auth },
+        },
+        payload,
+        { agent: this.agent, timeout: DELIVERY_TIMEOUT_MS },
+      );
+      return "sent";
+    } catch (err) {
+      const status = (err as { statusCode?: unknown }).statusCode;
+      if (typeof status === "number" && GONE_STATUSES.has(status)) {
+        this.logger.warn(
+          `Web Push subscription ${sub.id} is gone (${status}); deleting it`,
+        );
+        await this.prisma.webPushSubscription
+          .deleteMany({ where: { id: sub.id } })
+          .catch((deleteErr: unknown) =>
+            this.logger.error(
+              `Could not delete subscription ${sub.id}: ${errorMessage(deleteErr)}`,
+            ),
+          );
+      } else {
+        this.logger.error(
+          `Web Push failed for subscription ${sub.id}: ${
+            typeof status === "number" ? `status ${status}` : errorKind(err)
+          }`,
+        );
+      }
+      throw new Error(`Web Push failed for subscription ${sub.id}`);
+    }
+  }
+}
+
+/**
+ * A network error's code or name only: messages from the HTTP stack can name
+ * the endpoint's host or URL.
+ */
+function errorKind(err: unknown): string {
+  const code = (err as { code?: unknown } | null)?.code;
+  if (typeof code === "string") return code;
+  return err instanceof Error ? err.name : "unknown error";
+}
+
+function errorMessage(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }

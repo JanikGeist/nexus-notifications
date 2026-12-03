@@ -21,6 +21,8 @@ const PAYLOAD = {
   contextKey: "todo:1",
 };
 
+const MESSAGE_ID = "8c4f2b1e-6d3a-4e5f-9a7b-1c2d3e4f5a6b";
+
 async function setup() {
   let definition: ConsumerDefinition<SendNotificationDto> | undefined;
   const consumers = {
@@ -40,6 +42,7 @@ async function setup() {
   await consumer.onModuleInit();
   const handle = async (data: SendNotificationDto, caller = "todos") =>
     definition!.handle({
+      envelope: { id: MESSAGE_ID },
       data,
       caller,
     } as ReceivedMessage<SendNotificationDto>);
@@ -55,6 +58,11 @@ describe("NotificationsSendConsumer", () => {
     ]);
   });
 
+  it("retries a failed send after a delay instead of at once", async () => {
+    const { definition } = await setup();
+    expect(definition.retry).toEqual({ delayMs: 30_000 });
+  });
+
   it("sends a validated notification like the HTTP endpoint", async () => {
     const { definition, notifications, handle } = await setup();
     const dto = await definition.validate!(PAYLOAD, {} as never);
@@ -62,7 +70,9 @@ describe("NotificationsSendConsumer", () => {
     await handle(dto);
 
     expect(dto).toBeInstanceOf(SendNotificationDto);
-    expect(notifications.send).toHaveBeenCalledWith(dto, null);
+    expect(notifications.send).toHaveBeenCalledWith(dto, null, {
+      messageId: MESSAGE_ID,
+    });
   });
 
   it("parks a command from a service outside ALLOWED_CALLERS", async () => {
@@ -110,6 +120,19 @@ describe("toSendNotificationDto", () => {
       "message.title",
     ],
     ["an unknown field", { ...PAYLOAD, sender: "x" }, "sender"],
+    ["a missing message", { ...PAYLOAD, message: undefined }, "message"],
+    [
+      "more than 100 recipients",
+      {
+        ...PAYLOAD,
+        recipientType: "users",
+        recipientUserIds: Array.from(
+          { length: 101 },
+          (_, i) => `3f0c1a52-8a4e-4f3b-9d2a-${String(i).padStart(12, "0")}`,
+        ),
+      },
+      "recipientUserIds",
+    ],
   ])("parks %s", async (_, data, fragment) => {
     const error = await toSendNotificationDto(data).catch((e) => e);
     expect(error).toBeInstanceOf(PoisonMessageError);

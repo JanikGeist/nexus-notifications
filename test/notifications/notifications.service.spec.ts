@@ -1,7 +1,8 @@
 import { BadRequestException } from "@nestjs/common";
 import { mockDeep, type DeepMockProxy } from "jest-mock-extended";
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { NotificationsService } from "../../src/notifications/notifications.service";
+import { notificationIdFor } from "../../src/notifications/notification-id";
 import { PrismaService } from "../../src/prisma/prisma.service";
 import { ChannelDispatcherService } from "../../src/channels/channel-dispatcher.service";
 import { UserResolverService } from "../../src/user/user-resolver.service";
@@ -346,6 +347,110 @@ describe("NotificationsService", () => {
 
       expect(prisma.notification.create).toHaveBeenCalledTimes(2);
       expect(dispatcher.dispatch).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  describe("send — idempotent per recipient", () => {
+    const MESSAGE_ID = "8c4f2b1e-6d3a-4e5f-9a7b-1c2d3e4f5a6b";
+    const r2: RecipientContext = {
+      userId: "u-2",
+      email: "b@example.com",
+      username: "bob",
+    };
+    const dto = {
+      recipientType: "users" as const,
+      recipientUserIds: ["u-1", "u-2"],
+      channels: ["email"],
+      message: { title: "Hi", body: "B" },
+    };
+    const duplicate = () =>
+      new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        code: "P2002",
+        clientVersion: "5",
+      });
+
+    beforeEach(() => {
+      userResolver.resolveByIds.mockResolvedValue([RECIPIENT, r2]);
+    });
+
+    it("derives each notification's id from the message id and the recipient", async () => {
+      await service.send(dto, null, { messageId: MESSAGE_ID });
+
+      const ids = prisma.notification.create.mock.calls.map(
+        ([args]) => args.data.id,
+      );
+      expect(ids).toEqual([
+        notificationIdFor(MESSAGE_ID, "u-1"),
+        notificationIdFor(MESSAGE_ID, "u-2"),
+      ]);
+    });
+
+    it("leaves the id to the database for a send without a message", async () => {
+      await service.send(dto, null);
+
+      for (const [args] of prisma.notification.create.mock.calls) {
+        expect(args.data.id).toBeUndefined();
+      }
+    });
+
+    it("skips a recipient a redelivery already stored, and notifies the rest", async () => {
+      prisma.notification.create
+        .mockRejectedValueOnce(duplicate())
+        .mockResolvedValueOnce(makeStoredNotification("u-2"));
+
+      await service.send(dto, null, { messageId: MESSAGE_ID });
+
+      expect(dispatcher.dispatch).toHaveBeenCalledTimes(1);
+      expect(dispatcher.dispatch).toHaveBeenCalledWith(
+        expect.objectContaining({ recipientId: "u-2" }),
+        r2,
+        expect.any(Object),
+        undefined,
+      );
+    });
+
+    it("still fails on a duplicate when the send has no message id", async () => {
+      prisma.notification.create.mockRejectedValueOnce(duplicate());
+
+      await expect(service.send(dto, null)).rejects.toThrow(
+        "Unique constraint",
+      );
+    });
+
+    it("tries every recipient before failing, so a retry only redoes the failed ones", async () => {
+      prisma.notification.create
+        .mockRejectedValueOnce(new Error("deadlock"))
+        .mockResolvedValueOnce(makeStoredNotification("u-2"));
+
+      await expect(
+        service.send(dto, null, { messageId: MESSAGE_ID }),
+      ).rejects.toThrow("deadlock");
+      expect(dispatcher.dispatch).toHaveBeenCalledTimes(1);
+    });
+
+    it("handles at most 5 recipients at a time", async () => {
+      const many = Array.from({ length: 12 }, (_, i) => ({
+        ...RECIPIENT,
+        userId: `u-${i}`,
+      }));
+      userResolver.resolveByIds.mockResolvedValue(many);
+      let running = 0;
+      let peak = 0;
+      dispatcher.dispatch.mockImplementation(async () => {
+        running += 1;
+        peak = Math.max(peak, running);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        running -= 1;
+      });
+
+      await service.send(
+        { ...dto, recipientUserIds: many.map((r) => r.userId) },
+        null,
+        { messageId: MESSAGE_ID },
+      );
+
+      expect(dispatcher.dispatch).toHaveBeenCalledTimes(12);
+      expect(peak).toBe(5);
     });
   });
 
