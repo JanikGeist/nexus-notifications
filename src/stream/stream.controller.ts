@@ -3,7 +3,7 @@ import {
   CurrentIdentity,
   ForwardedIdentityGuard,
   type Identity,
-} from "@janikgeist/nexus-authz";
+} from "@nexusofconstructs/authz";
 import type { Observable } from "rxjs";
 import { SseService } from "./sse.service";
 

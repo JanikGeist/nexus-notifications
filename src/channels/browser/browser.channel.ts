@@ -4,7 +4,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import * as webPush from "web-push";
-import { createSafeAgent } from "@janikgeist/nexus-http/safe-fetch";
+import { createSafeAgent } from "@nexusofconstructs/http/safe-fetch";
 import type { UserChannelSetting, WebPushSubscription } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import {

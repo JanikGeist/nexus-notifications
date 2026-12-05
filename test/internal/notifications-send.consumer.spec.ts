@@ -1,11 +1,11 @@
 import { BadRequestException } from "@nestjs/common";
-import type { ResolvedAuthzOptions } from "@janikgeist/nexus-authz";
+import type { ResolvedAuthzOptions } from "@nexusofconstructs/authz";
 import type {
   ConsumerDefinition,
   MessageConsumers,
   ReceivedMessage,
-} from "@janikgeist/nexus-messaging";
-import { PoisonMessageError } from "@janikgeist/nexus-messaging";
+} from "@nexusofconstructs/messaging";
+import { PoisonMessageError } from "@nexusofconstructs/messaging";
 import {
   NotificationsSendConsumer,
   toSendNotificationDto,

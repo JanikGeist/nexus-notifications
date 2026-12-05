@@ -1,7 +1,7 @@
 import { Inject, Injectable, Optional } from "@nestjs/common";
 import { isIP } from "node:net";
 import { lookup } from "node:dns/promises";
-import { isPublicAddress } from "@janikgeist/nexus-http/safe-fetch";
+import { isPublicAddress } from "@nexusofconstructs/http/safe-fetch";
 
 /** Resolves a host name to every address it points to. */
 export type ResolveHost = (hostname: string) => Promise<string[]>;
@@ -23,7 +23,7 @@ const resolveWithDns: ResolveHost = async (hostname) =>
  * so a user can't make this service send requests into the Docker networks or
  * the VPS (OWASP API7:2023 SSRF). Real push services (FCM, Mozilla, Apple, WNS)
  * are public HTTPS hosts on 443. The request itself goes through the safe agent
- * of `@janikgeist/nexus-http/safe-fetch`, which dials only the address it
+ * of `@nexusofconstructs/http/safe-fetch`, which dials only the address it
  * checked, so a host that rebinds to a private address after this check is
  * still never contacted.
  */

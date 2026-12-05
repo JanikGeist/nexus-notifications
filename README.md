@@ -12,7 +12,7 @@ Nexus of Constructs is a set of independent services behind one sign-in.
 Traefik routes `/api/notifications/*` here only after oauth2-proxy has checked
 the browser session, and passes the user's Keycloak access token on as
 `X-Auth-Request-Access-Token`. This service verifies that token against the
-realm's JWKS (`ForwardedIdentityGuard` from `@janikgeist/nexus-authz`) and scopes
+realm's JWKS (`ForwardedIdentityGuard` from `@nexusofconstructs/authz`) and scopes
 every query to its `sub`.
 
 Other services don't deliver anything themselves; they ask this one to:
@@ -61,16 +61,14 @@ RabbitMQ, ntfy and Keycloak. Then:
 cp .env.example .env    # passwords from the nexus-infra .env
 make -C ../nexus-infra keycloak-service-secret SERVICE=nexus-notifications   # → OIDC_CLIENT_SECRET in .env
 npx web-push generate-vapid-keys   # → VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY, for browser push
-docker compose build    # needs ~/.npm-token, see below
+docker compose build
 docker compose run --rm --no-deps nexus-notifications npx prisma migrate deploy   # the container doesn't migrate on start
 docker compose up -d
 curl http://nexus.localhost/api/notifications/health
 ```
 
-The `@janikgeist/*` packages are installed from GitHub Packages, which needs a
-token even for reading: a classic personal access token with only
-`read:packages`, in `~/.npm-token` for the Docker build and in
-`NODE_AUTH_TOKEN` for `npm ci`.
+The `@nexusofconstructs/*` packages come from the public npm registry, so `npm ci`
+and the Docker build need no token.
 
 ## Tests
 
@@ -88,7 +86,7 @@ npm run test:integration
 
 The integration suites in `test/integration` need Docker: they start MySQL and
 RabbitMQ (the production images) with
-[`@janikgeist/nexus-testing`](https://github.com/JanikGeist/nexus-packages/tree/main/packages/testing)
+[`@nexusofconstructs/testing`](https://github.com/JanikGeist/nexus-packages/tree/main/packages/testing)
 and run the real app against them. The delivery channels record what they would
 send, and nexus-user's recipient lookup is a stand-in. They check that every
 route refuses another user's notifications, channel settings and push

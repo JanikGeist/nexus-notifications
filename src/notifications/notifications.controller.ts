@@ -15,7 +15,7 @@ import {
   CurrentIdentity,
   ForwardedIdentityGuard,
   type Identity,
-} from "@janikgeist/nexus-authz";
+} from "@nexusofconstructs/authz";
 import { NotificationsService } from "./notifications.service";
 import { ListNotificationsDto } from "./dto/list-notifications.dto";
 

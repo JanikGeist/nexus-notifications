@@ -1,5 +1,5 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { ServiceTokenClient } from "@janikgeist/nexus-authz";
+import { ServiceTokenClient } from "@nexusofconstructs/authz";
 
 /** nexus-realtime lets a user read only `notifications:<their own sub>`. */
 export const NOTIFICATIONS_TOPIC_TYPE = "notifications";

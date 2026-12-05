@@ -3,7 +3,7 @@ import {
   InternalServerErrorException,
   NotFoundException,
 } from "@nestjs/common";
-import { ServiceTokenClient } from "@janikgeist/nexus-authz";
+import { ServiceTokenClient } from "@nexusofconstructs/authz";
 import type { RecipientContext } from "../channels/channel.interface";
 import { mapWithLimit } from "../common/map-with-limit";
 

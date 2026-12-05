@@ -1,5 +1,5 @@
-import { fakeServiceTokens } from "@janikgeist/nexus-authz/testing";
-import * as safeFetchModule from "@janikgeist/nexus-http/safe-fetch";
+import { fakeServiceTokens } from "@nexusofconstructs/authz/testing";
+import * as safeFetchModule from "@nexusofconstructs/http/safe-fetch";
 import { DiscordChannelHandler } from "../../../src/channels/discord/discord.channel";
 import type { ChannelHandler } from "../../../src/channels/channel.interface";
 import type { Prisma, UserChannelSetting } from "@prisma/client";
@@ -18,9 +18,9 @@ function makeSetting(
   };
 }
 
-jest.mock("@janikgeist/nexus-http/safe-fetch", () => {
+jest.mock("@nexusofconstructs/http/safe-fetch", () => {
   const actual = jest.requireActual<typeof safeFetchModule>(
-    "@janikgeist/nexus-http/safe-fetch",
+    "@nexusofconstructs/http/safe-fetch",
   );
   return { ...actual, safeFetch: jest.fn() };
 });
