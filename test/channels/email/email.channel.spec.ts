@@ -1,7 +1,7 @@
 // The real module, not an esModuleInterop namespace copy, so jest.spyOn can replace readFileSync.
 import fs = require("fs");
 import { InternalServerErrorException } from "@nestjs/common";
-import { fakeServiceTokens } from "@janikgeist/nexus-authz/testing";
+import { fakeServiceTokens } from "@nexusofconstructs/authz/testing";
 import { EmailChannelHandler } from "../../../src/channels/email/email.channel";
 import type { ChannelHandler } from "../../../src/channels/channel.interface";
 import type { UserChannelSetting } from "@prisma/client";

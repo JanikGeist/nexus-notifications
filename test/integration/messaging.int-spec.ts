@@ -4,7 +4,7 @@ import {
   COMMANDS_EXCHANGE,
   createEnvelope,
   EVENTS_EXCHANGE,
-} from "@janikgeist/nexus-messaging";
+} from "@nexusofconstructs/messaging";
 import { SEND_NOTIFICATION_COMMAND } from "../../src/internal/notifications-send.consumer";
 import { notificationIdFor } from "../../src/notifications/notification-id";
 import { USER_DELETED } from "../../src/users/user-cleanup.consumer";

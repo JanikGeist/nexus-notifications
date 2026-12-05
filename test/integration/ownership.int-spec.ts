@@ -3,7 +3,7 @@ import { request as httpRequest, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import request = require("supertest");
-import { openApiOperations } from "@janikgeist/nexus-testing";
+import { openApiOperations } from "@nexusofconstructs/testing";
 import { ADMIN, ALICE, BOB, startApp, type IntegrationApp } from "./harness";
 
 /**

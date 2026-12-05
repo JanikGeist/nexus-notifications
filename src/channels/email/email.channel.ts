@@ -6,7 +6,7 @@ import {
 import * as crypto from "crypto";
 import * as fs from "fs";
 import * as path from "path";
-import { ServiceTokenClient } from "@janikgeist/nexus-authz";
+import { ServiceTokenClient } from "@nexusofconstructs/authz";
 import * as Handlebars from "handlebars";
 import type { UserChannelSetting } from "@prisma/client";
 import {

@@ -1,6 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
-import { ServiceTokenClient } from "@janikgeist/nexus-authz";
-import { safeFetch } from "@janikgeist/nexus-http/safe-fetch";
+import { ServiceTokenClient } from "@nexusofconstructs/authz";
+import { safeFetch } from "@nexusofconstructs/http/safe-fetch";
 import type { UserChannelSetting } from "@prisma/client";
 import {
   DELIVERY_TIMEOUT_MS,

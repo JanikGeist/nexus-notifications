@@ -10,7 +10,7 @@ import {
   AdminGuard,
   CurrentIdentity,
   type Identity,
-} from "@janikgeist/nexus-authz";
+} from "@nexusofconstructs/authz";
 import { NotificationsService } from "../notifications/notifications.service";
 import { SendNotificationDto } from "../notifications/dto/send-notification.dto";
 

@@ -9,12 +9,12 @@ import { validate } from "class-validator";
 import {
   AUTHZ_OPTIONS,
   type ResolvedAuthzOptions,
-} from "@janikgeist/nexus-authz";
+} from "@nexusofconstructs/authz";
 import {
   COMMANDS_EXCHANGE,
   MessageConsumers,
   PoisonMessageError,
-} from "@janikgeist/nexus-messaging";
+} from "@nexusofconstructs/messaging";
 import { NotificationsService } from "../notifications/notifications.service";
 import { SendNotificationDto } from "../notifications/dto/send-notification.dto";
 

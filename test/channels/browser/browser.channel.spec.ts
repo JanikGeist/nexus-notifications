@@ -1,5 +1,5 @@
 import * as https from "node:https";
-import { BlockedUrlError } from "@janikgeist/nexus-http/safe-fetch";
+import { BlockedUrlError } from "@nexusofconstructs/http/safe-fetch";
 import { InternalServerErrorException, Logger } from "@nestjs/common";
 import * as webPush from "web-push";
 import { BrowserChannelHandler } from "../../../src/channels/browser/browser.channel";

@@ -6,7 +6,7 @@ import {
   Post,
   UseGuards,
 } from "@nestjs/common";
-import { ServiceTokenGuard } from "@janikgeist/nexus-authz";
+import { ServiceTokenGuard } from "@nexusofconstructs/authz";
 import { NotificationsService } from "../notifications/notifications.service";
 import { SendNotificationDto } from "../notifications/dto/send-notification.dto";
 
